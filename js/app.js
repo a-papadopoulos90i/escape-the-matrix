@@ -19,6 +19,7 @@ import { guardFreeLimit, setHistoryOpener } from './plan.js';
 import { setPlansOpener } from './pro-lock.js';
 
 const { t } = i18n;
+document.documentElement.lang = i18n.lang;
 const STAGE_COUNT = 3;
 // One themed icon per stage: calendar → note-keeping → organizing (the 2×2 matrix).
 const STEP_ICONS = ['calendar', 'pencil', 'grid'];

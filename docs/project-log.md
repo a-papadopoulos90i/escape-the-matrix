@@ -177,6 +177,12 @@ Public repository — no secrets, passwords, keys or customer data here.
   last box; a day lists its tasks Do now, Schedule, Delegate, Drop. The arrows step a week; a day's name opens that
   day in day mode. Quick add, Repeat and the waiting list stay below. `js/week.js`. Free for now (not asked to be Pro).
 
+- **2026-12-08 - Greek and English (v=133).** At the owner's request the app comes in both languages, switched in the
+  example section: "English | Ελληνικά" beside "See an example" under the calendar. It changes every text, the dates
+  and the example's own tasks, by a reload, and is remembered per browser; English stays the default. Signed in, the
+  example link is hidden as before but the languages stay. `js/i18n-el.js` loads only for Greek. Still English only:
+  Home's three screenshots, the Support / Privacy / Terms pages and the emails.
+
 ## Open items
 
 - The owner's main Google account can have **Apple connected**: sign in with Apple → gear → Delete account (the

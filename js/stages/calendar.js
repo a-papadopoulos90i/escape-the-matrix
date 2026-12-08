@@ -51,6 +51,7 @@ export function mount(container, context) {
       'div',
       { class: 'calendar__demo-row' },
       ui.h('button', { class: demoInvited ? 'calendar__demo' : ((demoInvited = true), 'calendar__demo is-inviting'), type: 'button', onClick: loadDemo, onAnimationend: (event) => event.currentTarget.classList.remove('is-inviting') }, ctx.i18n.t('calendar.demo')),
+      languageSwitch(),
     ),
   );
   els.title = root.querySelector('.stage-title');
@@ -464,7 +465,46 @@ async function loadDemo() {
   ctx.store.importDoc(buildDemoDoc(ctx));
 }
 
-const DEMO_TITLES = ['Email the client', 'Invoice #A5', 'Excel report', 'Call the bank', 'Book flights', 'Renew the domain', 'Water the plants', 'Read 20 pages', 'Gym session', 'Groceries', 'Plan Q2', 'Fix the login bug', 'Back up the laptop', 'Dentist appointment', 'Team standup', 'Review the PR', 'Pay the rent', 'Tidy the inbox'];
+const DEMO_TITLES = {
+  en: ['Email the client', 'Invoice #A5', 'Excel report', 'Call the bank', 'Book flights', 'Renew the domain', 'Water the plants', 'Read 20 pages', 'Gym session', 'Groceries', 'Plan Q2', 'Fix the login bug', 'Back up the laptop', 'Dentist appointment', 'Team standup', 'Review the PR', 'Pay the rent', 'Tidy the inbox'],
+  el: ['Email στον πελάτη', 'Τιμολόγιο #A5', 'Αναφορά στο Excel', 'Τηλέφωνο στην τράπεζα', 'Κράτηση εισιτηρίων', 'Ανανέωση domain', 'Πότισμα φυτών', 'Διάβασμα 20 σελίδων', 'Γυμναστήριο', 'Σούπερ μάρκετ', 'Πλάνο β’ τριμήνου', 'Διόρθωση σφάλματος σύνδεσης', 'Αντίγραφο ασφαλείας laptop', 'Ραντεβού οδοντίατρου', 'Σύσκεψη ομάδας', 'Έλεγχος του κώδικα', 'Πληρωμή ενοικίου', 'Καθάρισμα εισερχομένων'],
+};
+const DEMO_IDEAS = {
+  en: ['Idea: start a newsletter', 'Someday: learn Rust', 'Maybe: repaint the office'],
+  el: ['Ιδέα: ένα newsletter', 'Κάποτε: να μάθω Rust', 'Ίσως: βάψιμο του γραφείου'],
+};
+/** English | Ελληνικά, beside the example: the whole app (and the example, if it is loaded) in that language. */
+function languageSwitch() {
+  const { ui, i18n } = ctx;
+  return ui.h(
+    'div',
+    { class: 'calendar__langs', role: 'group', 'aria-label': i18n.t('calendar.language') },
+    Object.entries(i18n.LANGS).map(([code, name]) =>
+      ui.h('button', { class: 'calendar__lang', type: 'button', lang: code, 'aria-pressed': String(code === i18n.lang), onClick: () => setLanguage(code) }, name),
+    ),
+  );
+}
+
+async function setLanguage(code) {
+  const { store, i18n } = ctx;
+  if (code === i18n.lang) return;
+  i18n.saveLang(code);
+  if (!document.body.classList.contains('is-signed-in')) translateDemo(store, i18n.lang, code);
+  await store.flush({ immediate: true });
+  window.location.reload(); // every text is drawn anew
+}
+
+/** The example's own tasks change language too; a title the visitor has rewritten stays as it is. */
+function translateDemo(store, from, to) {
+  const spelled = (code) => [...DEMO_TITLES[code], ...DEMO_IDEAS[code]];
+  const other = new Map(spelled(from).map((title, i) => [title, spelled(to)[i]]));
+  const doc = store.get();
+  const isDemo = (task) => task.id.startsWith('demo_') && other.has(task.title);
+  if (!doc.tasks.some(isDemo)) return;
+  // All at once: the example holds over 100 tasks, which Free does not let be edited one by one.
+  store.importDoc({ ...doc, tasks: doc.tasks.map((task) => (isDemo(task) ? { ...task, title: other.get(task.title) } : task)) });
+}
+
 const DEMO_QUADRANTS = ['do', 'plan', 'delegate', 'delete'];
 const DEMO_COUNTS = [2, 0, 3, 1, 4, 2, 1, 3, 0, 2]; // per-day task counts, repeating — a lively history
 
@@ -485,6 +525,7 @@ function buildDemoDoc(ctx) {
     stoppedAt: iso(date),
     alarmedAt: null,
   });
+  const titles = DEMO_TITLES[ctx.i18n.lang];
   const tasks = [];
   let order = 1;
   for (let offset = -45; offset <= 12; offset += 1) {
@@ -494,7 +535,7 @@ function buildDemoDoc(ctx) {
       const done = offset < 0 && (offset + i) % 3 !== 0; // most past tasks completed
       tasks.push({
         id: `demo_${date}_${i}`,
-        title: DEMO_TITLES[(Math.abs(offset) * 2 + i) % DEMO_TITLES.length],
+        title: titles[(Math.abs(offset) * 2 + i) % titles.length],
         date,
         quadrant: DEMO_QUADRANTS[(i + Math.abs(offset)) % DEMO_QUADRANTS.length],
         order: order++,
@@ -508,7 +549,7 @@ function buildDemoDoc(ctx) {
       });
     }
   }
-  for (const [i, title] of ['Idea: start a newsletter', 'Someday: learn Rust', 'Maybe: repaint the office'].entries()) {
+  for (const [i, title] of DEMO_IDEAS[ctx.i18n.lang].entries()) {
     tasks.push({ id: `demo_backlog_${i}`, title, date: today, quadrant: null, order: order++, done: false, doneAt: null, createdAt: iso(today), updatedAt: iso(today), timer: null, attempt: 1, carriedTo: null });
   }
   return {

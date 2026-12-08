@@ -50,7 +50,7 @@ Pro monthly €4,80 (≈ €1,20 a week) and Pro yearly €28 — unlimited task
 & reports and voice-to-task are "coming soon". Checkout is not live (Pro buttons say "Coming soon"); the
 100-task limit and timer gating still need a payment provider and feature checks.
 
-UI language: English (the design board is in English). All strings live in `js/i18n.js`.
+UI language: English, or Greek when chosen beside "See an example" under the calendar (remembered per browser). English strings live in `js/i18n.js`, Greek in `js/i18n-el.js`.
 Product name is always written **Escape the Matrix**.
 
 ## 2. The four stages (from the design board — reproduce faithfully)

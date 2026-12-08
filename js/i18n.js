@@ -1,5 +1,38 @@
 // Every user-facing string. Use t('key', { name: value }) — `{name}` placeholders are interpolated.
 // Speech-bubble texts (tips) are reproduced verbatim from the design board (SPEC §2).
+// English lives here, Greek in i18n-el.js; the calendar's example row switches between them.
+
+const LANG_KEY = 'levelix:lang';
+export const LANGS = { en: 'English', el: 'Ελληνικά' };
+
+function savedLang() {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'el' ? 'el' : 'en';
+  } catch {
+    return 'en'; // no storage (private mode, unit tests)
+  }
+}
+
+let greek = null;
+if (savedLang() === 'el') {
+  try {
+    greek = (await import('./i18n-el.js')).strings;
+  } catch (error) {
+    console.error('The Greek texts did not load; continuing in English.', error);
+  }
+}
+
+/** The language the app is drawn in: 'en' or 'el'. */
+export const lang = greek ? 'el' : 'en';
+
+/** Remembers the language in this browser. It shows from the next load on. */
+export function saveLang(next) {
+  try {
+    localStorage.setItem(LANG_KEY, next);
+  } catch {
+    /* no storage: the language stays as it is */
+  }
+}
 
 export const strings = {
   'app.name': 'Levelix',
@@ -291,6 +324,7 @@ export const strings = {
   'calendar.showNext': 'Show more',
   'calendar.showWeekends': 'Show weekends',
   'calendar.demo': 'See an example',
+  'calendar.language': 'Language',
   'calendar.manage': 'All Tasks',
   'calendar.manageOff': 'Back to calendar',
   'calendar.openDay': 'Open day →',
@@ -477,7 +511,7 @@ export const strings = {
 export const tips = {};
 
 export function t(key, params) {
-  const template = strings[key];
+  const template = greek?.[key] ?? strings[key];
   if (template === undefined) return key;
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match));

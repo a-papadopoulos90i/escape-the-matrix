@@ -395,6 +395,37 @@ test('the "demo version" link loads a local two-month demo', async ({ page }) =>
   await expect(page.locator('[role="dialog"] .analysis__total')).toContainText(':');
 });
 
+test('beside the example, English | Ελληνικά puts the whole app and the example in that language, and back', async ({ page }) => {
+  await onAWeekday(page);
+  await page.goto('/');
+  await panel(page).locator('.calendar__demo').click();
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  const titles = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{"tasks":[]}').tasks.map((t) => t.title), DOC_KEY);
+  await expect.poll(titles).toContain('Groceries');
+
+  await page.getByRole('button', { name: 'Ελληνικά' }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'el');
+  await expect(page.locator('.step__label')).toHaveText(['Ημερολόγιο', 'Καταγραφή', 'Προτεραιότητες']);
+  await expect(panel(page).locator('.calendar__month')).toHaveText('Μάρτιος 2026');
+  await expect.poll(titles).toContain('Σούπερ μάρκετ');
+  expect(await titles()).not.toContain('Groceries');
+  await page.reload(); // remembered
+  await expect(panel(page).locator('.calendar__demo')).toHaveText('Δες ένα παράδειγμα');
+
+  // Signed in, the example goes but the languages stay.
+  const shownSignedIn = await page.evaluate(() => {
+    const { classList } = document.body; // in one go: the account module sets this class when it loads
+    classList.add('is-signed-in');
+    const shown = ['.calendar__demo', '.calendar__langs'].map((name) => document.querySelector(name).offsetParent !== null);
+    classList.remove('is-signed-in');
+    return shown;
+  });
+  expect(shownSignedIn).toEqual([false, true]);
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.locator('.step__label')).toHaveText(['Calendar', 'Write down', 'Prioritize']);
+  await expect.poll(titles).toContain('Groceries');
+});
+
 test('the time report opens a task to its single timings: correct one by hand, remove another', async ({ page }) => {
   await asPro(page);
   const stopwatch = (elapsedSec, stoppedAt) => ({ mode: 'stopwatch', durationSec: 0, startedAt: null, elapsedSec, running: false, stoppedAt });

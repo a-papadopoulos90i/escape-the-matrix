@@ -1,17 +1,31 @@
 // Local-calendar date helpers. A "key" is a 'YYYY-MM-DD' string in the user's local time zone;
 // a "month key" is 'YYYY-MM'. Months passed as numbers are 0-based (January = 0), like Date.
 
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
+import { lang } from './i18n.js';
+
+const words = (text) => text.split(' ');
+// `months` name a month on its own, `monthsOf` the month of a day ("8 Δεκεμβρίου").
+const EN = {
+  weekdays: words('Sunday Monday Tuesday Wednesday Thursday Friday Saturday'),
+  weekdaysShort: words('Sun Mon Tue Wed Thu Fri Sat'),
+  months: words('January February March April May June July August September October November December'),
+  monthsShort: words('Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'),
+};
+EN.monthsOf = EN.months;
+const EL = {
+  weekdays: words('Κυριακή Δευτέρα Τρίτη Τετάρτη Πέμπτη Παρασκευή Σάββατο'),
+  weekdaysShort: words('Κυρ Δευ Τρί Τετ Πέμ Παρ Σάβ'),
+  months: words('Ιανουάριος Φεβρουάριος Μάρτιος Απρίλιος Μάιος Ιούνιος Ιούλιος Αύγουστος Σεπτέμβριος Οκτώβριος Νοέμβριος Δεκέμβριος'),
+  monthsOf: words('Ιανουαρίου Φεβρουαρίου Μαρτίου Απριλίου Μαΐου Ιουνίου Ιουλίου Αυγούστου Σεπτεμβρίου Οκτωβρίου Νοεμβρίου Δεκεμβρίου'),
+  monthsShort: words('Ιαν Φεβ Μαρ Απρ Μάι Ιούν Ιούλ Αύγ Σεπ Οκτ Νοέ Δεκ'),
+};
+const NAMES = lang === 'el' ? EL : EN;
 const KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_KEY_RE = /^\d{4}-\d{2}$/;
 const GRID_ROWS = 6;
 
 /** Short weekday labels, Sunday first (the owner's week starts on Sunday). */
-export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const WEEKDAY_SHORT = NAMES.weekdaysShort;
 
 /** Column headers of the month grid: Sun–Sat with weekends, Mon–Fri without. */
 export function weekdayLabels(showWeekends) {
@@ -64,7 +78,7 @@ export function weekendsVisible(showWeekends, now = new Date()) {
 
 /** Weekday name of a key, e.g. "Saturday". */
 export function weekdayName(key) {
-  return WEEKDAYS[fromKey(key).getDay()];
+  return NAMES.weekdays[fromKey(key).getDay()];
 }
 
 export function nextVisibleDay(key, showWeekends) {
@@ -84,17 +98,17 @@ function stepVisible(key, direction, showWeekends) {
 /** "Wednesday, 11 March 2026" */
 export function formatLong(key) {
   const date = fromKey(key);
-  return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  return `${NAMES.weekdays[date.getDay()]}, ${date.getDate()} ${NAMES.monthsOf[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 /** "Tue 15 Sep" */
 export function formatShort(key) {
   const date = fromKey(key);
-  return `${WEEKDAYS[date.getDay()].slice(0, 3)} ${date.getDate()} ${MONTHS[date.getMonth()].slice(0, 3)}`;
+  return `${NAMES.weekdaysShort[date.getDay()]} ${date.getDate()} ${NAMES.monthsShort[date.getMonth()]}`;
 }
 
 export function monthName(month) {
-  return MONTHS[month];
+  return NAMES.months[month];
 }
 
 export function toMonthKey(year, month) {
