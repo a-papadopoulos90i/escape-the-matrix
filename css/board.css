@@ -68,6 +68,269 @@
   white-space: nowrap;
 }
 
+/* ---------- Week mode: seven days in one list, every task on one line (js/week.js) ---------- */
+.week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--content-col); /* as wide as the matrix it replaces */
+  margin: 0 auto;
+}
+
+.week-day {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+
+.week-day.is-today {
+  border: 2px solid var(--today);
+  background: var(--surface);
+}
+
+.week-day__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.week-day__name {
+  padding: 2px 6px;
+  margin-left: -6px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.week-day__name:hover {
+  background: var(--hover);
+}
+
+.week-day.is-past .week-day__name {
+  color: var(--muted);
+}
+
+.week-day__near {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.week-day.is-today .week-day__near {
+  color: var(--today);
+}
+
+.week-day__count {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+
+.week-day__tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A task holds one line of the list. Under the pointer its card grows over the rows below, so the whole
+   title can be read and nothing moves; pressed open, it takes the room it needs. */
+.week-task {
+  position: relative;
+  height: 36px;
+}
+
+.week-task__card {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.week-task.is-open {
+  height: auto;
+}
+
+.week-task.is-open .week-task__card {
+  position: static;
+}
+
+.week-task__box {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+}
+
+.week-task.is-record .week-task__box {
+  margin-left: 4px;
+  opacity: 0.5;
+}
+
+.week-task__title {
+  flex: 1;
+  min-width: 0;
+  padding: 6px var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.week-task.is-open .week-task__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.week-task.is-done .week-task__title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.week-task.is-record .week-task__card {
+  border-color: color-mix(in srgb, var(--red) 40%, var(--card-border));
+  background: color-mix(in srgb, var(--red-fill) 55%, var(--surface));
+}
+
+.week-task.is-record .week-task__title,
+.week-task.is-record .record-label {
+  color: color-mix(in srgb, var(--red) 70%, var(--ink));
+}
+
+.week-task__side,
+.week-task__boxes,
+.week-add__boxes {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.week-task__side {
+  gap: 2px;
+}
+
+.week .waiting-place {
+  width: 26px;
+  height: 26px;
+}
+
+.week-task__rename {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.week-task__rename:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+/* With a pointer, a resting line is just the task (and its time, if it has any). */
+@media (hover: hover) {
+  .week-task:hover,
+  .week-task:focus-within {
+    z-index: 2;
+  }
+
+  .week-task:hover .week-task__card {
+    box-shadow: var(--shadow-md);
+  }
+
+  .week-task:hover .week-task__title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .week-task:not(:hover, :focus-within, .is-open) :is(.week-task__boxes, .week-task__rename, .task-card__forward, .task-card__delete, .task-card__clock--idle) {
+    opacity: 0;
+  }
+}
+
+/* On touch a press opens the line, with its controls on a row of their own. */
+@media (hover: none), (max-width: 639px) {
+  .week-task:not(.is-open) :is(.week-task__boxes, .week-task__rename, .task-card__forward, .task-card__delete, .task-card__clock--idle) {
+    display: none;
+  }
+
+  .week-task.is-open .week-task__card {
+    flex-wrap: wrap;
+  }
+
+  .week-task.is-open .week-task__title {
+    flex-basis: calc(100% - 72px);
+  }
+
+  .week-task.is-open .week-task__side {
+    width: 100%;
+    justify-content: space-between;
+    padding: 0 2px 4px;
+  }
+
+  .week-task.is-open :is(.waiting-place, .week-task__rename, .task-card__forward, .task-card__delete, .task-card__clock) {
+    min-width: 34px;
+    min-height: 34px;
+  }
+}
+
+.week-add {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.week-add:focus-within {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.week-add__icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+}
+
+.week-add__input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px var(--space-1);
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+/* The four boxes show once there is something to file. */
+.week-add:not(.has-text, :focus-within) .week-add__boxes {
+  visibility: hidden;
+}
+
+.week-add .waiting-place.is-active {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+
 /* ---------- Waiting list: tasks left unplaced, on hold for the day ---------- */
 /* Quick add between the matrix and the waiting list (same column width). */
 .quick-add {

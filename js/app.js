@@ -96,7 +96,7 @@ function renderBrand() {
   els.reportButton.hidden = !REPORT_STAGES.includes(state.stage);
   els.historyButton.hidden = !HISTORY_STAGES.includes(state.stage);
   els.trashButton.hidden = els.historyButton.hidden; // Deleted sits with Done
-  els.fabs.hidden = els.reportButton.hidden && els.historyButton.hidden;
+  els.fabs.hidden = els.pageEnd.hidden = els.reportButton.hidden && els.historyButton.hidden;
 }
 
 function renderStepper() {
@@ -236,6 +236,7 @@ function makeCtx(stage) {
     getCalendarMonth: () => state.calendarMonth,
     setCalendarMonth,
     goTo,
+    refresh: () => mountStage(state.stage, null), // the same stage again, drawn anew
     showPlans,
     // A day opened from the calendar (normal or flipped): its Back returns to that calendar view.
     markCalendarReturn: (flipped) => {
@@ -291,6 +292,8 @@ function mountStage(stage, direction) {
   const module = STAGE_MODULES[stage];
   state.mounted = { stage, module, panel };
   module.mount(panel, makeCtx(stage));
+  els.weekSwitch.hidden = module !== board;
+  els.weekSwitch.textContent = t(board.weekMode() ? 'week.toDay' : 'week.toWeek');
   if (direction && !reduceMotion.matches) animate(panel, `panel--enter-${direction}`, () => autoShowTip(stage));
   else autoShowTip(stage);
 }
@@ -434,7 +437,18 @@ async function boot() {
     ui.icon('trash', { size: 21 }),
   );
   els.fabs = ui.h('div', { class: 'report-fabs', hidden: true }, els.historyButton, els.reportButton, els.trashButton);
-  document.querySelector('.app').append(els.fabs);
+  // Prioritize only, under the round buttons and as wide as they are: one day's matrix, or the whole week.
+  els.weekSwitch = ui.h('button', {
+    class: 'week-switch',
+    type: 'button',
+    hidden: true,
+    onClick: () => {
+      board.toggleWeek();
+      window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' }); // the week (or the matrix) is at the top
+    },
+  });
+  els.pageEnd = ui.h('div', { class: 'page-end', hidden: true }, els.fabs, els.weekSwitch);
+  document.querySelector('.app').append(els.pageEnd);
 
   renderStepper();
   renderBrand();

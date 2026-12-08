@@ -10,6 +10,7 @@ import { canAddTask } from '../plan.js';
 import { isPro, onPlanChange, proGate, proVeil } from '../pro-lock.js';
 import { matchesSearch } from '../search.js';
 import { parseTime } from '../report.js';
+import { inWeekMode, setWeekMode, weekDays, weekLabel, weekList } from '../week.js';
 
 const PRESET_MINUTES = [5, 15, 25, 45, 60];
 const TIP_ROOM = 150; // px free beside the matrix needed to put the "Done mark" bubble on the left
@@ -41,11 +42,34 @@ let suppressClick = false; // swallow the click that follows a completed drag
 
 // ---------- Lifecycle ----------
 
+/** Day mode (the matrix of one day) or week mode (the seven days in a list): the bar under the round buttons. */
+export const weekMode = inWeekMode;
+
+export function toggleWeek() {
+  setWeekMode(!inWeekMode());
+  ctx?.refresh();
+}
+
+/** In week mode the arrows step a whole week, and picking a day goes to its week. */
+function weekNav() {
+  const { t } = ctx.i18n;
+  const step = (days) => () => ctx.setDate(ctx.dates.addDays(ctx.getDate(), days));
+  return { ...dayNav(ctx), label: weekLabel(ctx.dates, ctx.getDate()), onPrev: step(-7), onNext: step(7), prevLabel: t('week.prev'), nextLabel: t('week.next') };
+}
+
+/** A day's name pressed in the week: that day, in day mode. */
+function openDay(key) {
+  const same = key === ctx.getDate();
+  setWeekMode(false);
+  if (same) ctx.refresh();
+  else ctx.setDate(key);
+}
+
 export function mount(container, nextCtx) {
   ctx = nextCtx;
   const { ui, i18n } = ctx;
   // Back leads to Write down — unless this day was opened from the calendar, then straight back there.
-  const nav = ui.stageNav({ onBack: () => ctx.goTo(ctx.returnsToCalendar() ? 1 : 2), onNext: () => ctx.goTo(1), nextLabel: i18n.t('nav.backToCalendar'), day: dayNav(ctx) });
+  const nav = ui.stageNav({ onBack: () => ctx.goTo(ctx.returnsToCalendar() ? 1 : 2), onNext: () => ctx.goTo(1), nextLabel: i18n.t('nav.backToCalendar'), day: inWeekMode() ? weekNav() : dayNav(ctx) });
   boardEl = ui.h('div', {
     class: 'board',
     onPointerdown: onPointerDown,
@@ -57,7 +81,7 @@ export function mount(container, nextCtx) {
   boardEl.addEventListener('touchmove', onTouchMove, { passive: false }); // must be cancelable
   boardEl.addEventListener('click', onClickCapture, true); // swallow the post-drag click
   quickAdd = quickAddForm();
-  const header = ui.stageHeader({ stage: 3, title: i18n.t('stage.3.title') });
+  const header = ui.stageHeader({ stage: 3, title: i18n.t(inWeekMode() ? 'week.title' : 'stage.3.title') });
   root = ui.h('div', { class: 'stage-body' }, nav, header, boardEl);
   container.append(root);
   timer.dock(header); // a running timer takes the title's place here
@@ -113,10 +137,15 @@ function render() {
   closePopover();
   endDrag(); // a remote change mid-drag would detach the dragged card
   const focusKey = focusedKey();
+  const week = inWeekMode();
   const tasks = currentTasks();
   const waiting = sortWaiting(ctx.store.waitingTasks()); // the global backlog, shared by every day
+  // Unfinished work is pulled to today: in the week, whenever today is one of its days.
+  const today = ctx.dates.todayKey();
+  const pullTo = week && weekDays(ctx.dates, ctx.getDate()).includes(today) ? today : ctx.getDate();
+  const plan = week ? weekList(ctx, { doneControl, clockButton, scheduleButton, deleteButton, rename: (task, anchor) => openTaskPopover(task.id, anchor), roomForTask, openDay }) : matrix(tasks.filter((task) => task.quadrant !== null));
   boardEl.replaceChildren(
-    ...[carryStrip(ctx, ctx.getDate()), matrix(tasks.filter((task) => task.quadrant !== null)), quickAdd, repeatPanel(ctx.store.repeatTasks()), waiting.length ? waitingPanel(waiting) : null].filter(Boolean),
+    ...[carryStrip(ctx, pullTo), plan, quickAdd, repeatPanel(ctx.store.repeatTasks()), waiting.length ? waitingPanel(waiting) : null].filter(Boolean),
   );
   markTipAnchor();
   restoreFocus(focusKey);
@@ -229,11 +258,9 @@ function doneControl(task) {
   return ui.h('label', { class: 'task-card__done' }, check);
 }
 
-function taskCard(task) {
-  if (isRecord(task)) return recordCard(task);
-  const { ui } = ctx;
-  // The clock opens the popover straight on the timer picker (stopwatch / countdown).
-  const clock = ui.h('button', {
+/** The clock opens the popover straight on the timer picker (stopwatch / countdown). */
+function clockButton(task) {
+  const clock = ctx.ui.h('button', {
     class: 'task-card__clock',
     type: 'button',
     'aria-haspopup': 'dialog',
@@ -241,6 +268,13 @@ function taskCard(task) {
     onClick: (event) => openTaskPopover(task.id, event.currentTarget, { view: 'timer' }),
   });
   timer.renderClock(clock, task);
+  return clock;
+}
+
+function taskCard(task) {
+  if (isRecord(task)) return recordCard(task);
+  const { ui } = ctx;
+  const clock = clockButton(task);
   return ui.h(
     'div',
     { class: `task-card ${task.done ? 'task-card--done' : ''}`.trim(), dataset: { id: task.id } },

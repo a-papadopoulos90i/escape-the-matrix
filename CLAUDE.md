@@ -44,7 +44,7 @@ Pages: `support.html`, `privacy.html`, `terms.html` (clean URLs `/support` etc.)
   `js/storage/local.js` (browser copy, owner + stashes), `js/storage/cloud.js` (Firestore `users/{uid}`),
   `js/history.js` (Done screen), `js/report.js` (Time report), `js/trash.js` (Deleted, restore within 30 days),
   `js/search.js` (accent-free + greeklish matching), `js/pro-lock.js` (Pro features shown locked on Free),
-  `js/one-tap.js` (Google One Tap, levelix.eu only; never signs in by itself after Sign out or Delete account).
+  `js/week.js` (Prioritize's week mode), `js/one-tap.js` (Google One Tap, levelix.eu only; never signs in by itself after Sign out or Delete account).
 - Focus rings show only after keyboard navigation (`kbd-nav` class on `<html>`, set in `js/app.js`).
 - Cloud Functions in `functions/` (Node 22, europe-west1): `stripeWebhook`, `cleanupAccount`, `requestRefund`.
   Pure logic is split out (`logic.js`, `webhook.js`, `account.js`, `refund.js`) and unit-tested. The webhook emails

@@ -169,6 +169,14 @@ Public repository — no secrets, passwords, keys or customer data here.
   elsewhere). Privacy page updated. The tests' Python server was replaced by `tests/server.mjs`: from macOS 27 on
   it reset connections and tests failed at random.
 
+- **2026-12-08 - Week mode on Prioritize (v=132).** The owner's idea: a bar under the three round buttons, as wide as
+  they are, "Switch to week mode" / "Switch to day mode" (remembered per browser). In week mode the matrix gives
+  way to the week's seven days (Sunday to Saturday, as in the Calendar) in one list, to see yesterday, today and
+  tomorrow together. Every task takes one line: hovering shows the rest over the rows below (nothing moves), a click
+  keeps it open. Each day has "Add a task" with the four boxes: pressing one files it there at once, Enter uses the
+  last box; a day lists its tasks Do now, Schedule, Delegate, Drop. The arrows step a week; a day's name opens that
+  day in day mode. Quick add, Repeat and the waiting list stay below. `js/week.js`. Free for now (not asked to be Pro).
+
 ## Open items
 
 - The owner's main Google account can have **Apple connected**: sign in with Apple → gear → Delete account (the
