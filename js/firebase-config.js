@@ -29,3 +29,9 @@ export const firebaseConfig = {
 
 // Sign-in options shown in the chooser. Apple: Services ID eu.levelix.signin (team 3G9A4SBY5C).
 export const authProviders = ['google', 'apple', 'email'];
+
+// Google One Tap (js/one-tap.js): the project's web client ID, public by nature. Google accepts it only from
+// origins listed on that client, so it is offered on levelix.eu alone (a new domain is added there first:
+// Cloud console, Credentials, "Web client", Authorized JavaScript origins).
+export const googleClientId =
+  globalThis.location?.hostname === 'levelix.eu' ? '658479226766-3cle4ckjnie01u7npm2mee720b0geen1.apps.googleusercontent.com' : null;

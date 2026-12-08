@@ -161,6 +161,14 @@ Public repository — no secrets, passwords, keys or customer data here.
   Stop / Done; docked in place of the title on Prioritize, floating at the bottom elsewhere (the page keeps room for
   as many bars as there are). A countdown that runs out flashes its own bar.
 
+- **2026-12-08 - Google One Tap (v=131).** At the owner's request a signed-out visitor who has a Google session
+  in the browser sees "Continue as ..." as soon as levelix.eu opens; whoever has used it there before is signed
+  straight in (Google asks when it finds several such accounts). `js/one-tap.js` hands Google's token to
+  `signInWithCredential`. After Sign out or Delete account it waits to be pressed, until the next sign-in. Only on
+  levelix.eu: the project's web client already lists it as an origin (checked in a browser: 200 there, 403
+  elsewhere). Privacy page updated. The tests' Python server was replaced by `tests/server.mjs`: from macOS 27 on
+  it reset connections and tests failed at random.
+
 ## Open items
 
 - The owner's main Google account can have **Apple connected**: sign in with Apple → gear → Delete account (the

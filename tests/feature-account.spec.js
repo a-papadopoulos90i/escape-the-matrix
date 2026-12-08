@@ -51,12 +51,12 @@ async function signInGoogle(page) {
  * Re-mounts the account slot with the real auth module and a fake Firebase SDK (window.__fake holds
  * the fake's state; window.__store the store the session syncs). Resolves once initAuth resolved.
  */
-async function startFakeSession(page, { remote = REMOTE_ENVELOPE, signedIn = false, failLoads = 0, photoURL = null, owners = [] } = {}) {
+async function startFakeSession(page, { remote = REMOTE_ENVELOPE, signedIn = false, failLoads = 0, photoURL = null, owners = [], clientId = null } = {}) {
   // The app's own initAuth() (free mode) renders the Google button asynchronously after boot; wait
   // for it so it cannot overwrite the slot after the fake session has taken it over.
   await signInBtn(page).waitFor();
   return page.evaluate(
-    async ({ remote, signedIn, failLoads, photoURL, owners }) => {
+    async ({ remote, signedIn, failLoads, photoURL, owners, clientId }) => {
       const [{ initAuth }, { createStore }, { createLocalAdapter }, ui, i18n] = await Promise.all([
         import('./js/auth.js'),
         import('./js/store.js'),
@@ -87,6 +87,9 @@ async function startFakeSession(page, { remote = REMOTE_ENVELOPE, signedIn = fal
           return () => {};
         },
         GoogleAuthProvider: class {
+          static credential(idToken) {
+            return { providerId: 'google.com', idToken };
+          }
           setCustomParameters(params) {
             fake.providerParams = params;
           }
@@ -136,6 +139,12 @@ async function startFakeSession(page, { remote = REMOTE_ENVELOPE, signedIn = fal
           fake.lastScopes = provider?.scopes ?? [];
           if (fake.popupError) throw Object.assign(new Error('popup'), { code: fake.popupError });
           fake.current = fake.user; // a test may swap in another account before signing in
+          fake.authListeners.forEach((callback) => callback(fake.user));
+        },
+        // Google One Tap: signs in with the token Google handed over.
+        signInWithCredential: async (auth, credential) => {
+          fake.oneTapToken = credential.idToken;
+          fake.current = fake.user;
           fake.authListeners.forEach((callback) => callback(fake.user));
         },
         // Connecting another sign-in method, and deleting the account (with a fresh sign-in when asked).
@@ -251,6 +260,7 @@ async function startFakeSession(page, { remote = REMOTE_ENVELOPE, signedIn = fal
           document.getElementById('banner').hidden = value;
         },
         config: { apiKey: 'fake', projectId: 'fake' },
+        clientId,
         providers: ['google', 'apple', 'email'], // every provider switched on, so Apple can be exercised
         loadSdk: async () => {
           if (fake.failLoads > 0) {
@@ -261,7 +271,7 @@ async function startFakeSession(page, { remote = REMOTE_ENVELOPE, signedIn = fal
         },
       });
     },
-    { remote, signedIn, failLoads, photoURL, owners },
+    { remote, signedIn, failLoads, photoURL, owners, clientId },
   );
 }
 
@@ -753,6 +763,96 @@ test.describe('Google mode (fake Firebase SDK)', () => {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // would run a sync if it were on
     await page.waitForTimeout(2500);
     expect(calls.length).toBe(after);
+  });
+
+  /** Google's One Tap script, faked: remembers how it was set up and lets the test continue as the visitor. */
+  async function fakeOneTap(page) {
+    const loads = [];
+    await page.route('https://accounts.google.com/gsi/client', (route) => {
+      loads.push(1);
+      return route.fulfill({
+        contentType: 'text/javascript',
+        body: `window.__tap = { prompts: 0, cancels: 0 };
+          window.google = { accounts: { id: {
+            initialize: (options) => { window.__tap.options = options; },
+            prompt: () => { window.__tap.prompts += 1; },
+            cancel: () => { window.__tap.cancels += 1; },
+          } } };`,
+      });
+    });
+    return loads;
+  }
+  const tap = (page) => page.evaluate(() => window.__tap && { prompts: window.__tap.prompts, cancels: window.__tap.cancels, auto: window.__tap.options?.auto_select, client: window.__tap.options?.client_id });
+
+  test('Google One Tap: offered as soon as a signed-out visitor opens Levelix, and continuing signs in', async ({ page }) => {
+    await fakeOneTap(page);
+    await seed(page, { ui: UI_STATE, doc: LOCAL_DOC });
+    await page.goto('/');
+    await startFakeSession(page, { clientId: 'test-client' });
+    await expect.poll(() => tap(page)).toEqual({ prompts: 1, cancels: 0, auto: true, client: 'test-client' });
+
+    await signInBtn(page).click(); // the ordinary sign-in box happens to be open
+    await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible();
+    await page.evaluate(() => window.__tap.options.callback({ credential: 'google-token' }));
+    await expect(page.locator('#account .account-btn')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Sign in' })).toHaveCount(0); // it closes by itself
+    expect(await fakeValue(page, 'fake.oneTapToken')).toBe('google-token');
+    expect((await tap(page)).cancels).toBe(1);
+  });
+
+  test('Google One Tap never loads for someone already signed in, nor where no client ID is set', async ({ page }) => {
+    const loads = await fakeOneTap(page);
+    await seed(page, { ui: UI_STATE, doc: LOCAL_DOC });
+    await page.goto('/');
+    await startFakeSession(page, { signedIn: true, clientId: 'test-client' });
+    await expect(page.locator('#account .account-btn')).toBeVisible();
+    await page.reload();
+    await startFakeSession(page); // signed out, no client ID (any site but levelix.eu)
+    await expect(signInBtn(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(loads).toEqual([]);
+  });
+
+  test('after signing out, One Tap waits to be pressed: it never brings the account straight back', async ({ page }) => {
+    const loads = await fakeOneTap(page);
+    await seed(page, { ui: UI_STATE, doc: LOCAL_DOC });
+    await page.goto('/');
+    await startFakeSession(page, { signedIn: true, clientId: 'test-client' });
+    await page.locator('#account .account-btn').click();
+    await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
+    await expect(signInBtn(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(loads).toEqual([]); // not offered right after signing out
+
+    await page.reload(); // the next visit: offered, but not by itself
+    await startFakeSession(page, { clientId: 'test-client' });
+    await expect.poll(async () => (await tap(page))?.auto).toBe(false);
+    await page.evaluate(() => window.__tap.options.callback({ credential: 'google-token' }));
+    await expect(page.locator('#account .account-btn')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('levelix:oneTapAsk'))).toBe(null); // signed in again: automatic from now on
+  });
+
+  test('deleting the account also stops One Tap from quietly making it again', async ({ page }) => {
+    await fakeOneTap(page);
+    await seed(page, { ui: UI_STATE, doc: LOCAL_DOC });
+    await page.goto('/');
+    await startFakeSession(page, { signedIn: true, clientId: 'test-client' });
+    await page.locator('#account .account-btn').click();
+    await page.getByRole('menuitem', { name: 'More account options' }).click();
+    await page.getByRole('menuitem', { name: 'Delete account' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete my account' }).click();
+    await expect(page.locator('.toast', { hasText: 'Your account has been deleted.' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('levelix:oneTapAsk'))).toBe('1');
+  });
+
+  test("when Google's script is blocked, nothing breaks and the sign-in button works", async ({ page }) => {
+    await page.route('https://accounts.google.com/**', (route) => route.abort());
+    await seed(page, { ui: UI_STATE, doc: LOCAL_DOC });
+    await page.goto('/');
+    await startFakeSession(page, { clientId: 'test-client' });
+    await expect(page.locator('.toast')).toHaveCount(0);
+    await signInGoogle(page);
+    await expect(page.locator('#account .account-btn')).toBeVisible();
   });
 
   test('Go Pro in the account menu offers both plans, each to its checkout, and the code box for a code', async ({ page }) => {

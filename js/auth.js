@@ -4,7 +4,8 @@
 // Firebase session: on sign-in the local document is merged into the account, then every save is
 // written to Firestore *and* localStorage while Firestore snapshots flow back into the store.
 // The Firebase SDK is imported lazily and only when a config exists, so free mode never loads it.
-import { firebaseConfig, authProviders } from './firebase-config.js';
+import { firebaseConfig, authProviders, googleClientId } from './firebase-config.js';
+import { askNextTime, createOneTap, welcomeBack } from './one-tap.js';
 import * as dates from './dates.js';
 import { createEmptyDoc } from './store.js';
 import { createLocalAdapter } from './storage/local.js';
@@ -382,10 +383,12 @@ export function createAccountView({ slot, ui, i18n, onSignIn, onEmail, onSignOut
         form,
       ],
     );
-    const handle = ui.modal({ title: t('account.signInTitle'), content, actions: [{ label: t('common.cancel') }], className: 'modal--signin' });
+    const handle = ui.modal({ title: t('account.signInTitle'), content, actions: [{ label: t('common.cancel') }], className: 'modal--signin', onClose: () => (view.closeSignIn = () => {}) });
+    view.closeSignIn = () => handle.close();
   }
 
   view.openSignIn = openSignInModal;
+  view.closeSignIn = () => {}; // closes the sign-in box while one is open
   /** The signed-in user changed (a name set at sign-up): redraw the button, keeping the sync status. */
   view.updateUser = (nextUser) => user && view.showSignedIn(nextUser, status);
 
@@ -415,7 +418,7 @@ function showNotConnected(ui, i18n) {
  * Owns the Auth + Firestore instances for one page. connect(user) merges local data into the
  * account and attaches the cloud adapter; disconnect() detaches it and keeps the local copy.
  */
-async function startSession({ sdk, config, store, ui, i18n, view, setSignedIn }) {
+async function startSession({ sdk, config, store, ui, i18n, view, setSignedIn, oneTap }) {
   const { t } = i18n;
   const app = sdk.getApps().length ? sdk.getApp() : sdk.initializeApp(config); // a retried start reuses the app
   const auth = sdk.getAuth(app);
@@ -632,6 +635,7 @@ async function startSession({ sdk, config, store, ui, i18n, view, setSignedIn })
       if (CANCELLED_CODES.has(error?.code)) return;
       throw error;
     }
+    askNextTime(); // gone for good: One Tap must not quietly make the account again
     store.replace(createEmptyDoc());
     await store.flush();
     local.clear(); // last, so nothing writes the account's copy back
@@ -696,6 +700,7 @@ async function startSession({ sdk, config, store, ui, i18n, view, setSignedIn })
       if (!ok) return;
     }
     const uid = auth.currentUser?.uid;
+    askNextTime(); // leaving on purpose: One Tap must not bring them straight back
     await withTimeout(store.flush(), FLUSH_TIMEOUT_MS);
     await disconnect();
     await sdk.signOut(auth);
@@ -730,7 +735,27 @@ async function startSession({ sdk, config, store, ui, i18n, view, setSignedIn })
   }
 
   const reportError = () => ui.toast(t('account.signInError'));
-  sdk.onAuthStateChanged(auth, (user) => (user ? connect(user) : disconnect()).catch(reportError));
+  /** One Tap's answer: Google's own token for the account the visitor continued with. */
+  async function signInWithGoogleToken(token) {
+    if (auth.currentUser) return;
+    try {
+      await sdk.signInWithCredential(auth, sdk.GoogleAuthProvider.credential(token));
+      view.closeSignIn(); // the ordinary sign-in box may be open behind it
+    } catch {
+      reportError();
+    }
+  }
+  let opening = !sdk.isSignInWithEmailLink(auth, window.location.href); // until Firebase says, once, whether someone is signed in here
+  sdk.onAuthStateChanged(auth, (user) => {
+    if (user) {
+      oneTap.stop();
+      welcomeBack();
+    } else if (opening) {
+      oneTap.offer(signInWithGoogleToken).catch(() => {}); // never in the way: the sign-in button is always there
+    }
+    opening = false;
+    (user ? connect(user) : disconnect()).catch(reportError);
+  });
   sdk.getRedirectResult(auth).catch((error) => !CANCELLED_CODES.has(error?.code) && reportError());
   completeEmailLink().catch(reportError);
   /** Turns a voucher code into Pro on this account (the rules do the checking). */
@@ -931,12 +956,13 @@ function listenToPage() {
  * Mounts the account area into `slot`. `config` and `loadSdk` default to the real Firebase config
  * and SDK loader; tests inject fakes. Resolves once a persisted session (if any) was restored.
  */
-export async function initAuth({ store, ui, i18n, slot, setSignedIn, config = firebaseConfig, loadSdk = loadFirebase, providers = authProviders }) {
+export async function initAuth({ store, ui, i18n, slot, setSignedIn, config = firebaseConfig, loadSdk = loadFirebase, providers = authProviders, clientId = googleClientId }) {
   const { t } = i18n;
+  const oneTap = createOneTap({ clientId });
   let sessionPromise = null;
   const session = () => {
     sessionPromise ??= loadSdk()
-      .then((sdk) => startSession({ sdk, config, store, ui, i18n, view, setSignedIn }))
+      .then((sdk) => startSession({ sdk, config, store, ui, i18n, view, setSignedIn, oneTap }))
       .catch((error) => {
         sessionPromise = null; // a failed SDK load is retried on the next click
         throw error;
