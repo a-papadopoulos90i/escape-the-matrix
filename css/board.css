@@ -211,7 +211,6 @@
 }
 
 .week-task__side,
-.week-task__boxes,
 .week-add__boxes {
   display: flex;
   align-items: center;
@@ -257,14 +256,14 @@
     overflow-wrap: anywhere;
   }
 
-  .week-task:not(:hover, :focus-within, .is-open) :is(.week-task__boxes, .week-task__rename, .task-card__forward, .task-card__delete, .task-card__clock--idle) {
+  .week-task:not(:hover, :focus-within, .is-open) :is(.week-task__rename, .task-card__forward, .task-card__delete, .task-card__clock--idle) {
     opacity: 0;
   }
 }
 
 /* On touch a press opens the line, with its controls on a row of their own. */
 @media (hover: none), (max-width: 639px) {
-  .week-task:not(.is-open) :is(.week-task__boxes, .week-task__rename, .task-card__forward, .task-card__delete, .task-card__clock--idle) {
+  .week-task:not(.is-open) :is(.week-task__rename, .task-card__forward, .task-card__delete, .task-card__clock--idle) {
     display: none;
   }
 
@@ -570,26 +569,15 @@
   padding-right: var(--space-2);
 }
 
-/* Row of four small colour-coded glyphs that file the task into a quadrant. On a device with a
-   pointer they (and the ✕) stay hidden until the card is hovered or focused, so a resting card
-   reads cleanly; touch devices (no hover) always show them. */
-.waiting-card__places {
-  display: flex;
-  flex-shrink: 0;
-  gap: 2px;
-}
-
+/* On a device with a pointer the ✕ stays hidden until the card is hovered or focused, so a resting card
+   reads cleanly; touch devices (no hover) always show it. A task's priority is changed from its priority
+   icon (the menu), so no other controls sit beside the title. */
 @media (hover: hover) {
-  .waiting-card__places,
   .waiting-card .task-card__delete {
     opacity: 0;
     transition: opacity var(--dur-fast);
   }
 
-  .waiting-card:hover .waiting-card__places,
-  .waiting-card:focus-within .waiting-card__places,
-  .dump-row:hover .waiting-card__places,
-  .dump-row:focus-within .waiting-card__places,
   .waiting-card:hover .task-card__delete,
   .waiting-card:focus-within .task-card__delete {
     opacity: 1;
@@ -1560,27 +1548,6 @@ body.has-timer-bar .toast-root {
     order: 3;
     flex: 1 0 100%;
     text-align: center;
-  }
-
-  /* Row 3: the four priority glyphs, centred under the title. */
-  .waiting-card__places {
-    order: 4;
-    flex: 1 0 100%;
-    justify-content: center;
-  }
-}
-
-/* A narrow window WITH a pointer (not a phone) reveals the glyphs on hover, so they take no room until then. */
-@media (max-width: 639px) and (hover: hover) {
-  .waiting-card__places {
-    display: none;
-  }
-
-  .waiting-card:hover .waiting-card__places,
-  .waiting-card:focus-within .waiting-card__places,
-  .dump-row:hover .waiting-card__places,
-  .dump-row:focus-within .waiting-card__places {
-    display: flex;
   }
 }
 

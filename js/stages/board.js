@@ -5,7 +5,7 @@
 import * as timer from '../timer.js';
 import { QUADRANTS, isRecord } from '../store.js';
 import { carryStrip, attemptBadge, recordLabel, dayNav, dayGrid, QUAD_ICON, quadrantAxes, quadrantGlyph } from '../carry.js';
-import { fileWithTag, priorityButton, tagPlaces } from '../tags.js';
+import { fileWithTag, priorityButton } from '../tags.js';
 import { canAddTask } from '../plan.js';
 import { isPro, onPlanChange, openPlans, proGate, proVeil } from '../pro-lock.js';
 import { matchesSearch } from '../search.js';
@@ -143,7 +143,7 @@ function render() {
   // Unfinished work is pulled to today: in the week, whenever today is one of its days.
   const today = ctx.dates.todayKey();
   const pullTo = week && weekDays(ctx.dates, ctx.getDate()).includes(today) ? today : ctx.getDate();
-  const parts = { doneControl, clockButton, scheduleButton, deleteButton, rename: (task, anchor) => openTaskPopover(task.id, anchor), roomForTask, openDay };
+  const parts = { doneControl, priorityButton: (task) => priorityButton(ctx, task, { onDelete: () => deleteTasks([task]) }), clockButton, scheduleButton, deleteButton, rename: (task, anchor) => openTaskPopover(task.id, anchor), roomForTask, openDay };
   const plan = week ? weekList(ctx, parts) : dayLayout() === 'list' ? dayList(ctx, parts) : matrix(tasks.filter((task) => task.quadrant !== null));
   boardEl.replaceChildren(
     ...[week ? null : layoutSwitch(), carryStrip(ctx, pullTo), plan, quickAdd, repeatPanel(ctx.store.repeatTasks()), waiting.length ? waitingPanel(waiting) : null].filter(Boolean),
@@ -304,7 +304,7 @@ function taskCard(task) {
     'div',
     { class: `task-card ${task.done ? 'task-card--done' : ''}`.trim(), dataset: { id: task.id } },
     doneControl(task),
-    priorityButton(ctx, task),
+    priorityButton(ctx, task, { onDelete: () => deleteTasks([task]) }),
     titleButton(task),
     ui.h('div', { class: 'task-card__actions' }, clock, scheduleButton(task), deleteButton(task)),
   );
@@ -708,10 +708,9 @@ function repeatCard(task) {
     'div',
     { class: 'task-card waiting-card repeat-card', dataset: { id: task.id } },
     insertButton(task),
-    priorityButton(ctx, task),
+    priorityButton(ctx, task, { onDelete: () => deleteTasks([task]) }),
     repeatScore(task),
     titleButton(task),
-    tagPlaces(ctx, task),
     deleteButton(task),
   );
 }
@@ -732,15 +731,14 @@ function waitingCard(task) {
   if (isRecord(task)) return recordCard(task);
   const { ui } = ctx;
   // A waiting task is completed like any other (its own checkbox). The insert arrow right after it puts the
-  // task on this day in its tag's quadrant; the tag icon and the four small glyphs only change the label.
+  // task on this day in its tag's quadrant; the tag icon opens the priority menu (label, or delete).
   return ui.h(
     'div',
     { class: `task-card waiting-card ${task.done ? 'task-card--done' : ''}`.trim(), dataset: { id: task.id } },
     doneControl(task),
     insertButton(task),
-    priorityButton(ctx, task),
+    priorityButton(ctx, task, { onDelete: () => deleteTasks([task]) }),
     titleButton(task),
-    tagPlaces(ctx, task),
     deleteButton(task),
   );
 }
@@ -903,7 +901,7 @@ function draggableCardAt(target) {
   const row = target.closest('.week-task');
   if (row) {
     if (row.classList.contains('is-record') || row.classList.contains('board-ghost')) return null;
-    return target.closest('.task-card__check, .waiting-place, .week-task__rename, .task-card__clock, .task-card__forward, .task-card__delete') ? null : row;
+    return target.closest('.task-card__check, .task-card__priority, .week-task__rename, .task-card__clock, .task-card__forward, .task-card__delete') ? null : row;
   }
   const card = target.closest('.task-card');
   if (!card || card.classList.contains('task-card--new') || card.classList.contains('task-card--record')) return null;

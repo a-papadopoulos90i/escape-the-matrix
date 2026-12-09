@@ -148,21 +148,20 @@ for (const [label, viewport] of Object.entries({ desktop: { width: 1280, height:
   });
 }
 
-test('Write down rows carry the waiting list\'s priority controls: glyphs tag, the priority icon opens the menu', async ({ page }) => {
+test('Write down rows carry the waiting list\'s priority control: the priority icon opens the menu', async ({ page }) => {
   const errors = collectErrors(page);
   await seed(page, { stage: 2, tasks: TITLES.slice(0, 2) });
   await page.goto('/');
   const rows = panel(page).locator('.dump-row');
   const stored = async (id) => (await storedTasks(page)).find((task) => task.id === id);
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0).locator('.waiting-place')).toHaveCount(4);
+  await expect(rows.nth(0).locator('.waiting-place')).toHaveCount(0);
   await expect(rows.nth(0).locator('.task-card__priority')).toHaveClass(/task-card__priority--none/);
 
-  // A glyph tags the task; it stays on the list.
-  await rows.nth(0).hover();
-  await rows.nth(0).locator('.waiting-place--plan').click();
+  // The menu tags the task; it stays on the list.
+  await rows.nth(0).locator('.task-card__priority').click();
+  await page.locator('.popover--menu .menu__item').nth(1).click(); // Not Urgent / Important
   await expect(rows.nth(0).locator('.task-card__priority')).toHaveClass(/priority-icon--plan/);
-  await expect(rows.nth(0).locator('.waiting-place--plan')).toHaveClass(/is-active/);
   await expect(rows).toHaveCount(2);
   await expect.poll(async () => (await stored('t_0')).tag).toBe('plan');
 

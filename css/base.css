@@ -1167,6 +1167,25 @@ body.has-modal {
   height: 16px;
 }
 
+/* "No priority / Delete": two choices on one line, the slash where the priorities have theirs. */
+.menu__pair {
+  display: flex;
+  align-items: center;
+}
+
+.menu__pair .menu__item {
+  width: auto;
+}
+
+.menu__pair-left {
+  flex: none;
+}
+
+.menu__pair-right {
+  flex: 1;
+  padding-left: var(--space-1);
+}
+
 .menu__separator {
   height: 1px;
   margin: var(--space-1) 0;

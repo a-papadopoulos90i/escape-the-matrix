@@ -153,17 +153,21 @@ test('a half-written task survives a change elsewhere, with the field still in f
   await expect(field).toHaveValue('Half written');
 });
 
-test('one press on a box files the task on its OWN day, and the list puts it in order; tick and delete work too', async ({ page }) => {
+const pick = async (page, id, index) => {
+  await row(page, id).locator('.task-card__priority').click();
+  await page.locator('.popover--menu .menu__item').nth(index).click(); // 0 Do now, 1 Schedule, 2 Delegate, 3 Drop
+};
+
+test('the priority icon refiles a task on its OWN day, and the list puts it in order; tick and delete work too', async ({ page }) => {
   await open(page);
   await toggle(page).click();
-  await row(page, 't_6').hover();
-  await row(page, 't_6').locator('[data-box="do"]').click(); // tomorrow's task, while today is the open day
+  await expect(row(page, 't_6').locator('.waiting-place')).toHaveCount(0); // no row of boxes beside the title
+  await pick(page, 't_6', 0); // tomorrow's task, while today is the open day
   await expect(row(page, 't_6')).toHaveClass(/week-task--do/);
   await expect.poll(async () => (await saved(page, 't_6'))?.quadrant).toBe('do');
   expect((await saved(page, 't_6')).date).toBe('2026-03-12');
 
-  await row(page, 't_2').hover();
-  await row(page, 't_2').locator('[data-box="do"]').click();
+  await pick(page, 't_2', 0);
   await expect.poll(() => titles(page, TODAY)).toEqual(['Today urgent', 'Today dropped', LONG, 'Today handed over']);
 
   await row(page, 't_4').locator('.task-card__check').check();
@@ -193,11 +197,12 @@ test.describe('on a phone', () => {
     await expect(panel(page).locator('.week')).toBeVisible();
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(await overflow()).toBeLessThanOrEqual(0);
-    await expect(row(page, 't_3').locator('.week-task__boxes')).toBeHidden();
+    await expect(row(page, 't_3').locator('.week-task__rename')).toBeHidden();
     await row(page, 't_3').locator('.week-task__title').tap();
-    await expect(row(page, 't_3').locator('.week-task__boxes')).toBeVisible();
+    await expect(row(page, 't_3').locator('.week-task__rename')).toBeVisible();
     expect(await overflow()).toBeLessThanOrEqual(0);
-    await row(page, 't_3').locator('[data-box="delete"]').tap();
+    await row(page, 't_3').locator('.task-card__priority').tap();
+    await page.locator('.popover--menu .menu__item').nth(3).tap();
     await expect(row(page, 't_3')).toHaveClass(/week-task--delete/);
     const size = await day(page, TODAY).locator('.week-add__input').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(16); // a tap on the field never zooms the page in
@@ -210,8 +215,8 @@ async function drag(page, grab, target, { at = 'top' } = {}) {
   await page.evaluate(() => window.scrollTo(0, 0));
   const from = await grab.boundingBox();
   const to = await target.boundingBox();
-  const start = { x: from.x + 60, y: from.y + from.height / 2 };
-  const end = { x: to.x + 60, y: at === 'top' ? to.y + 6 : at === 'bottom' ? to.y + to.height - 6 : to.y + to.height / 2 };
+  const start = { x: from.x + 110, y: from.y + from.height / 2 };
+  const end = { x: to.x + 110, y: at === 'top' ? to.y + 6 : at === 'bottom' ? to.y + to.height - 6 : to.y + to.height / 2 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x, start.y + 12, { steps: 3 });

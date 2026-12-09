@@ -1,7 +1,8 @@
 // Prioritize, week mode: the seven days of a week (Sunday to Saturday, as in the Calendar) in one list, so
 // yesterday, today and tomorrow are seen together. Every task takes ONE line, however long it is: the pointer
 // over it shows the rest, a click keeps it open. A task is written on its day and filed in one press, and
-// each day lists its tasks by priority: Do now, Schedule, Delegate, Drop.
+// each day lists its tasks by priority: Do now, Schedule, Delegate, Drop. A task's priority icon opens the
+// menu that changes its priority (or deletes it).
 // board.js owns the mode and hands in the card controls it shares (tick, clock, move, delete).
 import { QUADRANTS, isRecord } from './store.js';
 import { QUAD_ICON, attemptBadge, recordLabel } from './carry.js';
@@ -69,7 +70,7 @@ let box = 'do'; // where Enter files a new task: the box pressed last
 const glyph = (quadrant, filled = false) =>
   `<svg viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15">${QUAD_ICON[quadrant]}</svg>`;
 
-/** The week `ctx.getDate()` is in. `parts`: { doneControl, clockButton, scheduleButton, deleteButton, rename, roomForTask, openDay }. */
+/** The week `ctx.getDate()` is in. `parts`: { doneControl, priorityButton, clockButton, scheduleButton, deleteButton, rename, roomForTask, openDay }. */
 export function weekList(ctx, parts) {
   const days = weekDays(ctx.dates, ctx.getDate());
   return ctx.ui.h('div', { class: 'week' }, days.map((key) => daySection(ctx, key, parts)));
@@ -163,20 +164,15 @@ function taskRow(ctx, task, parts) {
       'div',
       { class: 'week-task__card' },
       parts.doneControl(task),
-      ui.h('span', { class: `week-task__box priority-icon--${task.quadrant}`, title: i18n.quadrantLabel(task.quadrant), 'aria-hidden': 'true', html: glyph(task.quadrant, true) }),
+      parts.priorityButton(task), // its priority: pressed, the menu to change it (or delete it)
       titleButton(ctx, task, () => row),
       ui.h(
         'div',
         { class: 'week-task__side' },
         ui.h(
-          'div',
-          { class: 'week-task__boxes', role: 'group', 'aria-label': i18n.t('board.changePriority') },
-          QUADRANTS.map((quadrant) => boxButton(ctx, quadrant, { active: task.quadrant === quadrant, focusKey: `week-box:${task.id}:${quadrant}`, onClick: () => file(ctx, task, quadrant) })),
-        ),
-        ui.h(
           'button',
           { class: 'week-task__rename', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': i18n.t('board.renameTask'), title: i18n.t('board.renameTask'), dataset: { focusKey: `week-rename:${task.id}` }, onClick: (event) => parts.rename(task, event.currentTarget) },
-          ui.icon('pencil', { size: 15 }),
+          ui.icon('edit', { size: 15 }),
         ),
         parts.clockButton(task),
         parts.scheduleButton(task),
@@ -216,18 +212,6 @@ function boxButton(ctx, quadrant, { active, focusKey, onClick, onMousedown }) {
     html: glyph(quadrant),
     onClick,
     onMousedown,
-  });
-}
-
-/** Files a task in another box of its OWN day (the board's menu files on the open day). One undo step. */
-function file(ctx, task, quadrant) {
-  if (task.quadrant === quadrant) return;
-  const { store } = ctx;
-  const last = store.tasksForDate(task.date).reduce((max, item) => Math.max(max, item.order + 1), Date.now());
-  store.undoable(() => {
-    store.setQuadrant(task.id, quadrant, task.date);
-    store.reorderTask(task.id, last);
-    store.setTag(task.id, quadrant);
   });
 }
 

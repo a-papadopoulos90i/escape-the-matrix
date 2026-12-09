@@ -73,6 +73,7 @@ const STROKE_ICONS = {
   refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>',
   pencil: '<path d="M4 20h4L18.5 9.5a2.12 2.12 0 0 0-3-3L5 17z"/><path d="M13.5 6.5l3 3"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
+  edit: '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2.1 2.1 0 0 1 3 3l-9 9-4 1 1-4z"/>',
   grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4.2 3.6-7 8-7s8 2.8 8 7"/>',
@@ -447,28 +448,34 @@ export function popover({ anchor, content, onClose, tail = 'top', className = ''
 export function menu({ anchor, items, onClose, tail = 'top' } = {}) {
   const list = h('div', { class: 'menu', role: 'menu' });
   let api = null;
+  const button = (item, extra = '') =>
+    h(
+      'button',
+      {
+        class: `menu__item ${item.danger ? 'menu__item--danger' : ''} ${extra}`.trim(),
+        type: 'button',
+        role: 'menuitem',
+        disabled: item.disabled || null,
+        onClick: () => {
+          api.close();
+          item.onSelect?.();
+        },
+      },
+      item.iconEl ?? (item.icon && icon(item.icon, { size: 16 })),
+      item.label,
+    );
   for (const item of items) {
     if (item === '-') {
       list.append(h('div', { class: 'menu__separator', role: 'separator' }));
       continue;
     }
-    list.append(
-      h(
-        'button',
-        {
-          class: `menu__item ${item.danger ? 'menu__item--danger' : ''}`.trim(),
-          type: 'button',
-          role: 'menuitem',
-          disabled: item.disabled || null,
-          onClick: () => {
-            api.close();
-            item.onSelect?.();
-          },
-        },
-        item.iconEl ?? (item.icon && icon(item.icon, { size: 16 })),
-        item.label,
-      ),
-    );
+    // Two choices on one line, "A / B" (the priority menu's "No priority / Delete").
+    if (item.pair) {
+      const [left, right] = item.pair;
+      list.append(h('div', { class: 'menu__pair', role: 'presentation' }, button(left, 'menu__pair-left'), h('span', { class: 'menu__axes-slash', 'aria-hidden': 'true' }, ' / '), button(right, 'menu__pair-right')));
+      continue;
+    }
+    list.append(button(item));
   }
   list.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;

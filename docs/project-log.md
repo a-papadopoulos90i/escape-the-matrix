@@ -190,6 +190,11 @@ Public repository — no secrets, passwords, keys or customer data here.
   the ⏩ picker is (Free: a toast with Go Pro); within a day it is free. The "Boxes | List" switch sits over the day,
   remembered per browser. Also fixed: on touch screens the one-line rows overlapped by 6px (44px tick in a 36px row).
 
+- **2026-12-09 - Priority only from its icon (v=135).** The owner found the four glyphs that appeared on hover beside
+  a task (waiting list, Write down, week lines) in the way of the text. They are gone everywhere: a task's priority
+  is changed from its priority icon, whose menu now ends "No priority / Delete". Week and list lines keep edit (a new
+  "pen on a page" icon, the pencil was unclear), timer, move and delete. A placed task's icon shows the box it is in.
+
 ## Open items
 
 - The owner's main Google account can have **Apple connected**: sign in with Apple → gear → Delete account (the

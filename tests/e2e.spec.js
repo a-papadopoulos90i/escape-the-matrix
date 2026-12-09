@@ -311,9 +311,9 @@ test('5. on the board, a card\'s tag menu files it into the chosen priority', as
     await expect(quadrant(page, q)).toHaveCSS('background-color', fill);
   }
 
-  // Every card carries a tag button; untagged it is the muted placeholder.
+  // Every card carries a priority button showing the box it is in (even with no label of its own yet).
   const tagBtn = (title) => card(page, title).locator('.task-card__priority');
-  await expect(tagBtn(TITLES[0])).toHaveClass(/task-card__priority--none/);
+  await expect(tagBtn(TITLES[0])).toHaveClass(/priority-icon--do/);
 
   await tagBtn(TITLES[0]).click();
   await page.getByRole('menuitem', { name: 'Not Urgent / Important', exact: true }).click();

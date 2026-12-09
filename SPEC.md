@@ -15,13 +15,17 @@ careful product engineer would choose and note it in your report.
 3. works the board — Prioritize: files tasks into DO / PLAN / DELEGATE / DELETE, ticks them done,
    and fast-organizes each with a timer, a postpone, or a "send to next day" action (Stage 3).
 
-A task can also carry a **tag** — a priority label. On a waiting card the tag glyphs only label the
+A task can also carry a **tag** - a priority label. **A task's priority is changed only from its priority icon**
+(the menu; no row of glyphs beside the title anywhere). On a waiting card the menu only labels the
 task, and tapping its filled priority icon (next to the done circle) **activates the tag**: the card
 goes straight into that quadrant (an untagged waiting card's muted tag icon opens the menu instead). On a card already placed in a quadrant, the tag menu files it: another priority moves it
-there, and "No priority" returns it to the waiting list. Priority menus name each quadrant by its axes, urgency
+there, and "No priority" returns it to the waiting list. Beside "No priority" the menu has **Delete** (red, with
+Undo): the last line reads `No priority / Delete`. Priority menus name each quadrant by its axes, urgency
 first, in aligned columns: `Urgent / Important` (Do now), `Not Urgent / Important` (Schedule),
 `Urgent / Not Important` (Delegate), `Not Urgent / Not Important` (Drop). The **Write down** list rows carry the same controls as the
-waiting list (priority icon before the title, the four tag glyphs), shared from `js/tags.js`, and behave identically.
+waiting list (priority icon before the title), shared from `js/tags.js`, and behave identically. In week mode and
+the day's list a line's priority icon opens the same menu (it refiles the task on its own day); on hover a line
+shows only edit, timer, move and delete.
 
 The 3 stages are shown as **panels ("little windows") that alternate** with a slide/fade
 transition, driven by a 3-tab stepper (the board's original stages 4 and 5 were identical, so the
@@ -224,8 +228,8 @@ picking another priority moves it into that quadrant (labelled to match), and **
 it back to the waiting list with no label.
 
 Each waiting card shows, left to right: the done tick, its **priority tag** (the label, filled in the
-quadrant's colour), the title, the four tag glyphs, and the red ✕. **The glyphs only tag** — tap one
-to label the task, tap the active one again to clear it. They never file the task into a quadrant:
+quadrant's colour), the title (with all the room up to the ✕), and the red ✕. **The menu only tags** a waiting
+task. It never files the task into a quadrant:
 that is done by dragging the card onto one (or by a quadrant's `+`, which creates a task there
 already carrying that quadrant's tag).
 
@@ -235,9 +239,7 @@ backlog shared across **all** days and shown on Stages 2, 3 and 4 (under the mat
 **placed** in a quadrant (which assigns it to the day you place it on), **ticked done**, or
 **deleted** — done or deleted removes it from the list. Because the backlog belongs to no single day,
 the **calendar counts only placed tasks**. Each waiting card has its own **checkbox** (tick it to
-complete and drop it from the backlog), the title (rename), a row of **four small colour-coded
-glyphs** (Do now / Schedule / Delegate / Drop) that place it into that quadrant on the open day, and
-the **red ✕**. On a device with a pointer the glyph row and the ✕ stay hidden until the card is
+complete and drop it from the backlog), the title (rename) and the **red ✕**. On a device with a pointer the ✕ stays hidden until the card is
 hovered or focused (touch devices always show them). They are on hold: the `Next →` button on Stage 3
 carries the "· N waiting" count.
 
