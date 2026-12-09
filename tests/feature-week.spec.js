@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures.js';
+import { test, expect, asPro } from './fixtures.js';
 
 // Prioritize, week mode: the bar under the round buttons turns one day's matrix into the seven days of the
 // week, each task on one line, filed by priority.
@@ -202,4 +202,86 @@ test.describe('on a phone', () => {
     const size = await day(page, TODAY).locator('.week-add__input').evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(size).toBeGreaterThanOrEqual(16); // a tap on the field never zooms the page in
   });
+});
+
+/** Presses a line, drags it past the lift threshold and lets go just above (or below) `target`'s middle. */
+async function drag(page, grab, target, { at = 'top' } = {}) {
+  await page.setViewportSize({ width: 1280, height: 1800 }); // the whole week on screen, so both ends are under the pointer
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const from = await grab.boundingBox();
+  const to = await target.boundingBox();
+  const start = { x: from.x + 60, y: from.y + from.height / 2 };
+  const end = { x: to.x + 60, y: at === 'top' ? to.y + 6 : at === 'bottom' ? to.y + to.height - 6 : to.y + to.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + 12, { steps: 3 });
+  await page.mouse.move(end.x, end.y, { steps: 10 });
+  await page.mouse.up();
+}
+
+test('a line is dragged to another day of the week, landing where the line showed (Pro)', async ({ page }) => {
+  await asPro(page);
+  await open(page);
+  await toggle(page).click();
+  await drag(page, row(page, 't_6'), row(page, 't_3')); // tomorrow's task, just above today's Schedule task
+  await expect.poll(() => titles(page, TODAY)).toEqual(['Today urgent', 'Tomorrow plan', LONG, 'Today handed over', 'Today dropped']);
+  await expect.poll(async () => { const moved = await saved(page, 't_6'); return [moved.date, moved.quadrant]; }).toEqual([TODAY, 'plan']);
+  expect(await titles(page, '2026-03-12')).toEqual([]);
+  await page.locator('.toast__action', { hasText: 'Undo' }).last().click();
+  await expect.poll(() => titles(page, '2026-03-12')).toEqual(['Tomorrow plan']);
+
+  // Beside a task of another box, it takes that box; on an empty day, it keeps its own.
+  await drag(page, row(page, 't_2'), row(page, 't_4'), { at: 'bottom' }); // Drop, under Do now
+  await expect.poll(async () => (await saved(page, 't_2'))?.quadrant).toBe('do');
+  expect(await titles(page, TODAY)).toEqual(['Today urgent', 'Today dropped', LONG, 'Today handed over']);
+  await drag(page, row(page, 't_5'), day(page, '2026-03-14').locator('.week-day__name'), { at: 'middle' });
+  await expect.poll(async () => (await saved(page, 't_5'))?.date).toBe('2026-03-14');
+  expect((await saved(page, 't_5')).quadrant).toBe('delegate');
+});
+
+test('on Free a line moves within its day, but another day asks for Pro; the waiting list drops onto any day', async ({ page }) => {
+  await open(page);
+  await toggle(page).click();
+  await drag(page, row(page, 't_6'), row(page, 't_3'));
+  await expect(page.locator('.toast', { hasText: 'Dragging a task to another day is part of Pro.' })).toBeVisible();
+  await expect(page.locator('.toast__action', { hasText: 'Go Pro' })).toBeVisible();
+  expect((await saved(page, 't_6')).date).toBe('2026-03-12');
+
+  await drag(page, row(page, 't_2'), row(page, 't_4')); // Drop, above Do now: same day, so free
+  await expect.poll(() => titles(page, TODAY)).toEqual(['Today dropped', 'Today urgent', LONG, 'Today handed over']);
+
+  const idea = panel(page).locator('.waiting-card[data-id="t_8"]');
+  await idea.scrollIntoViewIfNeeded();
+  await drag(page, idea.locator('.task-card__title'), day(page, '2026-03-13').locator('.week-day__name'), { at: 'middle' });
+  await expect.poll(async () => (await saved(page, 't_8'))?.date).toBe('2026-03-13');
+  expect(await titles(page, '2026-03-13')).toEqual(['Just an idea']);
+});
+
+test('day mode shows its four boxes as a square or as a list of four sections; the list is remembered', async ({ page }) => {
+  await open(page);
+  const switcher = panel(page).locator('.layout-switch');
+  await expect(switcher.locator('[aria-pressed="true"]')).toHaveText('Boxes');
+  await switcher.getByRole('button', { name: 'List' }).click();
+  await expect(panel(page).locator('.matrix')).toHaveCount(0);
+  const box = (q) => panel(page).locator(`.week-box--${q}`);
+  await expect(panel(page).locator('.week-box .week-box__label')).toHaveText(['Do now', 'Schedule', 'Delegate', 'Drop']);
+  await expect(box('plan').locator('.week-task__title')).toHaveText([LONG]);
+
+  await box('delegate').locator('.week-add__input').fill('Ask for the keys');
+  await box('delegate').locator('.week-add__input').press('Enter');
+  await expect(box('delegate').locator('.week-task__title')).toHaveText(['Today handed over', 'Ask for the keys']);
+
+  await drag(page, row(page, 't_2'), box('plan').locator('.week-day__head'), { at: 'middle' }); // Drop → top of Schedule
+  await expect(box('plan').locator('.week-task__title')).toHaveText(['Today dropped', LONG]);
+  await expect.poll(async () => (await saved(page, 't_2'))?.quadrant).toBe('plan');
+  await drag(page, row(page, 't_2'), row(page, 't_3'), { at: 'bottom' }); // and within a box, below another
+  await expect(box('plan').locator('.week-task__title')).toHaveText([LONG, 'Today dropped']);
+
+  await page.reload();
+  await expect(panel(page).locator('.week-box')).toHaveCount(4);
+  await toggle(page).click(); // the week has no square or list
+  await expect(panel(page).locator('.layout-switch')).toHaveCount(0);
+  await toggle(page).click();
+  await panel(page).locator('.layout-switch').getByRole('button', { name: 'Boxes' }).click();
+  await expect(panel(page).locator('.matrix .quadrant')).toHaveCount(4);
 });

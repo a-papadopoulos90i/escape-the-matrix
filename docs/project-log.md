@@ -183,6 +183,13 @@ Public repository — no secrets, passwords, keys or customer data here.
   example link is hidden as before but the languages stay. `js/i18n-el.js` loads only for Greek. Still English only:
   Home's three screenshots, the Support / Privacy / Terms pages and the emails.
 
+- **2026-12-09 - Drag in the week, and the day as a list (v=134).** The owner asked to drag a task to another day
+  "or anywhere else" in week mode, and for day mode to show either the four boxes or a list of four sections, as
+  the week's days are. Lines of the week (and of the new list) drag like the matrix's cards: dropped beside a task,
+  they land there and take its priority; dropped on a day, they move to it. Moving to another day stays Pro, as
+  the ⏩ picker is (Free: a toast with Go Pro); within a day it is free. The "Boxes | List" switch sits over the day,
+  remembered per browser. Also fixed: on touch screens the one-line rows overlapped by 6px (44px tick in a 36px row).
+
 ## Open items
 
 - The owner's main Google account can have **Apple connected**: sign in with Apple → gear → Delete account (the

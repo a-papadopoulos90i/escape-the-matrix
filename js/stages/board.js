@@ -7,10 +7,10 @@ import { QUADRANTS, isRecord } from '../store.js';
 import { carryStrip, attemptBadge, recordLabel, dayNav, dayGrid, QUAD_ICON, quadrantAxes, quadrantGlyph } from '../carry.js';
 import { fileWithTag, priorityButton, tagPlaces } from '../tags.js';
 import { canAddTask } from '../plan.js';
-import { isPro, onPlanChange, proGate, proVeil } from '../pro-lock.js';
+import { isPro, onPlanChange, openPlans, proGate, proVeil } from '../pro-lock.js';
 import { matchesSearch } from '../search.js';
 import { parseTime } from '../report.js';
-import { inWeekMode, setWeekMode, weekDays, weekLabel, weekList } from '../week.js';
+import { dayLayout, dayList, inWeekMode, setDayLayout, setWeekMode, weekDays, weekLabel, weekList } from '../week.js';
 
 const PRESET_MINUTES = [5, 15, 25, 45, 60];
 const TIP_ROOM = 150; // px free beside the matrix needed to put the "Done mark" bubble on the left
@@ -143,12 +143,37 @@ function render() {
   // Unfinished work is pulled to today: in the week, whenever today is one of its days.
   const today = ctx.dates.todayKey();
   const pullTo = week && weekDays(ctx.dates, ctx.getDate()).includes(today) ? today : ctx.getDate();
-  const plan = week ? weekList(ctx, { doneControl, clockButton, scheduleButton, deleteButton, rename: (task, anchor) => openTaskPopover(task.id, anchor), roomForTask, openDay }) : matrix(tasks.filter((task) => task.quadrant !== null));
+  const parts = { doneControl, clockButton, scheduleButton, deleteButton, rename: (task, anchor) => openTaskPopover(task.id, anchor), roomForTask, openDay };
+  const plan = week ? weekList(ctx, parts) : dayLayout() === 'list' ? dayList(ctx, parts) : matrix(tasks.filter((task) => task.quadrant !== null));
   boardEl.replaceChildren(
-    ...[carryStrip(ctx, pullTo), plan, quickAdd, repeatPanel(ctx.store.repeatTasks()), waiting.length ? waitingPanel(waiting) : null].filter(Boolean),
+    ...[week ? null : layoutSwitch(), carryStrip(ctx, pullTo), plan, quickAdd, repeatPanel(ctx.store.repeatTasks()), waiting.length ? waitingPanel(waiting) : null].filter(Boolean),
   );
   markTipAnchor();
   restoreFocus(focusKey);
+}
+
+/** Over the day: its four boxes as a square (the matrix) or one under the other as a list. */
+function layoutSwitch() {
+  const { ui, i18n: { t } } = ctx;
+  const current = dayLayout();
+  const option = (value, iconName, label) =>
+    ui.h(
+      'button',
+      {
+        class: `layout-switch__option ${current === value ? 'is-active' : ''}`.trim(),
+        type: 'button',
+        'aria-pressed': String(current === value),
+        dataset: { layout: value, focusKey: `layout:${value}` },
+        onClick: () => {
+          if (dayLayout() === value) return;
+          setDayLayout(value);
+          render();
+        },
+      },
+      ui.icon(iconName, { size: 16 }),
+      label,
+    );
+  return ui.h('div', { class: 'layout-switch', role: 'group', 'aria-label': t('board.layout') }, option('boxes', 'grid', t('board.layoutBoxes')), option('list', 'list', t('board.layoutList')));
 }
 
 /** Between the matrix and the waiting list: jot down whatever comes up without leaving the board.
@@ -642,14 +667,20 @@ function openInsertMenu(task, anchor) {
 }
 
 /** Puts the task on the open day in `quadrant`. A repeat task never leaves its section: it sends a copy. */
-function putOnDay(task, quadrant) {
-  if (!task.repeat) return fileWithTag(ctx, task, quadrant);
-  if (!roomForTask()) return; // a copy on the day is a new open task
+function putOnDay(task, quadrant, date = ctx.getDate(), order = null) {
+  if (!task.repeat && date === ctx.getDate() && order === null) return fileWithTag(ctx, task, quadrant);
+  if (task.repeat && !roomForTask()) return; // a copy on the day is a new open task
   const { store } = ctx;
-  const last = currentTasks().reduce((max, item) => Math.max(max, item.order + 1), Date.now());
+  const place = order ?? ctx.store.tasksForDate(date).reduce((max, item) => Math.max(max, item.order + 1), Date.now());
   store.undoable(() => {
-    const copy = store.addTask({ title: task.title, date: ctx.getDate(), quadrant, tag: quadrant, repeatOf: task.id });
-    store.reorderTask(copy.id, last);
+    if (task.repeat) {
+      const copy = store.addTask({ title: task.title, date, quadrant, tag: quadrant, repeatOf: task.id });
+      store.reorderTask(copy.id, place);
+      return;
+    }
+    store.setQuadrant(task.id, quadrant, date);
+    store.reorderTask(task.id, place);
+    store.setTag(task.id, quadrant);
   });
 }
 
@@ -869,6 +900,11 @@ function onClickCapture(event) {
 
 /** The card a pointer press should drag, or null (records, add-rows and controls are not draggable). */
 function draggableCardAt(target) {
+  const row = target.closest('.week-task');
+  if (row) {
+    if (row.classList.contains('is-record') || row.classList.contains('board-ghost')) return null;
+    return target.closest('.task-card__check, .waiting-place, .week-task__rename, .task-card__clock, .task-card__forward, .task-card__delete') ? null : row;
+  }
   const card = target.closest('.task-card');
   if (!card || card.classList.contains('task-card--new') || card.classList.contains('task-card--record')) return null;
   if (target.closest('.task-card__check, .task-card__priority, .task-card__insert, .task-card__clock, .task-card__forward, .task-card__delete, .quadrant__add, .waiting-place, .fold-toggle')) return null;
@@ -932,12 +968,13 @@ function onContextMenu(event) {
 
 function onPointerUp(event) {
   if (!drag || event.pointerId !== drag.pointerId) return;
-  const { id, active, target } = drag;
+  const { id, active, target, slot } = drag;
   endDrag();
   if (!active) return; // a plain press: the click handler takes over
   suppressClick = true;
   setTimeout(() => { suppressClick = false; }, 0);
-  if (target) dropOnto(id, target);
+  if (target?.classList.contains('week-day')) dropOnDay(id, target, slot);
+  else if (target) dropOnto(id, target);
 }
 
 function onPointerCancel(event) {
@@ -953,12 +990,14 @@ function liftCard(current) {
   const rect = current.card.getBoundingClientRect();
   // A wide waiting-list card is dragged as the piece it becomes once dropped: a quadrant card, in a
   // quadrant's width, with the grabbed point kept under the pointer.
-  const width = Math.min(rect.width, quadrantCardWidth() ?? rect.width);
+  const row = current.card.classList.contains('week-task');
+  const width = row ? rect.width : Math.min(rect.width, quadrantCardWidth() ?? rect.width);
   const task = findTask(current.card.dataset.id);
-  const asPlaced = task && !isRecord(task) && current.card.classList.contains('waiting-card');
+  const asPlaced = task && !isRecord(task) && current.card.classList.contains('waiting-card') && quadrantCardWidth() !== null;
   current.offsetX = (current.startX - rect.left) * (width / rect.width);
   const ghost = asPlaced ? taskCard({ ...task, quadrant: task.tag ?? 'do' }) : current.card.cloneNode(true);
-  ghost.className = 'task-card board-ghost task-card--dragging';
+  // A line of the week or of the day's list is dragged as that line.
+  ghost.className = row ? `${current.card.className.replace('is-open', '')} board-ghost board-ghost--row` : 'task-card board-ghost task-card--dragging';
   ghost.removeAttribute('data-id');
   ghost.setAttribute('aria-hidden', 'true');
   ghost.inert = true;
@@ -987,15 +1026,79 @@ function quadrantCardWidth() {
 
 /** The quadrant or waiting list under the pointer, or null. */
 function targetAt(x, y) {
-  const el = document.elementFromPoint(x, y)?.closest('.quadrant, .waiting, .repeat');
+  const el = document.elementFromPoint(x, y)?.closest('.quadrant, .waiting, .repeat, .week-day');
   return el && root.contains(el) ? el : null;
 }
 
 function setDropTarget(current, target) {
-  if (current.target === target) return;
-  current.target?.classList.remove('is-drop-target');
-  target?.classList.add('is-drop-target');
-  current.target = target;
+  if (current.target !== target) {
+    current.target?.classList.remove('is-drop-target');
+    target?.classList.add('is-drop-target');
+    current.target = target;
+  }
+  setSlot(current, target?.classList.contains('week-day') ? slotIn(target, current.lastY, current.id) : null);
+}
+
+/** Where in a day (or a box of the day's list) the dragged line would land: before or after the line
+ *  nearest the pointer, or null for the end of it. */
+function slotIn(section, y, id) {
+  const rows = [...section.querySelectorAll('.week-task:not(.is-record)')].filter((row) => row.dataset.id !== id);
+  if (!rows.length) return null;
+  // The line under the pointer decides (its upper half: before it, its lower half: after it), so between
+  // two boxes the task takes the box of the line it is over.
+  const over = rows.find((row) => {
+    const rect = row.getBoundingClientRect();
+    return y >= rect.top && y <= rect.bottom;
+  });
+  if (over) {
+    const rect = over.getBoundingClientRect();
+    return { row: over, before: y < rect.top + rect.height / 2 };
+  }
+  const next = rows.find((row) => y < row.getBoundingClientRect().top);
+  return next ? { row: next, before: true } : { row: rows.at(-1), before: false };
+}
+
+/** The line that shows where the task will land. */
+function setSlot(current, slot) {
+  if (current.slot?.row === slot?.row && current.slot?.before === slot?.before) return;
+  current.slot?.row.classList.remove('is-drop-before', 'is-drop-after');
+  slot?.row.classList.add(slot.before ? 'is-drop-before' : 'is-drop-after');
+  current.slot = slot;
+}
+
+/** Drops a line on a day of the week or a box of the day's list, in the place the line showed: it takes
+ *  that day and, beside other tasks, their priority (a box of the list gives its own). Another day is Pro. */
+function dropOnDay(id, section, slot) {
+  const task = findTask(id);
+  if (!task || isRecord(task)) return;
+  const { store, dates, i18n } = ctx;
+  const date = section.dataset.day;
+  const anchor = slot && findTask(slot.row.dataset.id);
+  const quadrant = section.dataset.quadrant ?? anchor?.quadrant ?? task.quadrant ?? task.tag ?? 'do';
+  const moving = !task.repeat && task.quadrant !== null && task.date !== date;
+  if (moving && !isPro()) {
+    ctx.ui.toast(i18n.t('week.movePro'), { actions: [{ label: i18n.t('plan.goPro'), onClick: openPlans }] });
+    return;
+  }
+  const order = anchor ? orderBeside(section, slot, anchor, id) : null;
+  if (task.repeat || task.quadrant === null) return putOnDay(task, quadrant, date, order);
+  const place = order ?? store.tasksForDate(date).reduce((max, item) => Math.max(max, item.order + 1), Date.now());
+  const token = store.undoable(() => {
+    if (task.quadrant !== quadrant || task.date !== date) store.setQuadrant(task.id, quadrant, date);
+    if (task.quadrant !== quadrant) store.setTag(task.id, quadrant);
+    store.reorderTask(task.id, place);
+  });
+  if (moving) undoToast(i18n.t('toast.movedTo', { date: dates.formatShort(date) }), token);
+}
+
+/** An order between the line it lands beside and that line's neighbour on the other side (when that one
+ *  is in the same box), so the task shows exactly where it was dropped. */
+function orderBeside(section, slot, anchor, id) {
+  const rows = [...section.querySelectorAll('.week-task:not(.is-record)')].filter((row) => row.dataset.id !== id);
+  const neighbour = rows[rows.indexOf(slot.row) + (slot.before ? -1 : 1)];
+  const other = neighbour && findTask(neighbour.dataset.id);
+  if (!other || other.quadrant !== anchor.quadrant) return anchor.order + (slot.before ? -1 : 1);
+  return (anchor.order + other.order) / 2;
 }
 
 /** Scrolls the page while the pointer rests near the top/bottom edge (stacked mobile layout). */
@@ -1035,6 +1138,7 @@ function endDrag() {
   cancelAnimationFrame(d.raf);
   d.ghost?.remove();
   d.target?.classList.remove('is-drop-target');
+  d.slot?.row.classList.remove('is-drop-before', 'is-drop-after');
   d.card.classList.remove('task-card--lifted');
   root?.classList.remove('board--dragging');
   if (d.card.hasPointerCapture?.(d.pointerId)) d.card.releasePointerCapture(d.pointerId);

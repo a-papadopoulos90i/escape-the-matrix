@@ -7,7 +7,9 @@ import { QUADRANTS, isRecord } from './store.js';
 import { QUAD_ICON, attemptBadge, recordLabel } from './carry.js';
 
 const MODE_KEY = 'levelix:weekMode';
+const LAYOUT_KEY = 'levelix:dayLayout';
 let mode = null; // this visit's choice, for when storage is blocked
+let layout = null;
 
 export function inWeekMode() {
   if (mode !== null) return mode;
@@ -22,6 +24,25 @@ export function setWeekMode(on) {
   mode = on;
   try {
     localStorage.setItem(MODE_KEY, on ? '1' : '0');
+  } catch {
+    /* storage blocked: the choice lasts for this visit */
+  }
+}
+
+/** Day mode shows the four boxes ('boxes', the matrix) or the same four as sections of a list ('list'). */
+export function dayLayout() {
+  if (layout !== null) return layout;
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'boxes';
+  } catch {
+    return 'boxes';
+  }
+}
+
+export function setDayLayout(next) {
+  layout = next === 'list' ? 'list' : 'boxes';
+  try {
+    localStorage.setItem(LAYOUT_KEY, layout);
   } catch {
     /* storage blocked: the choice lasts for this visit */
   }
@@ -52,6 +73,34 @@ const glyph = (quadrant, filled = false) =>
 export function weekList(ctx, parts) {
   const days = weekDays(ctx.dates, ctx.getDate());
   return ctx.ui.h('div', { class: 'week' }, days.map((key) => daySection(ctx, key, parts)));
+}
+
+/** Day mode as a list: the open day's four boxes one under the other, each a section of one-line tasks,
+ *  as the days are in the week. */
+export function dayList(ctx, parts) {
+  const key = ctx.getDate();
+  const tasks = ctx.store.tasksForDate(key);
+  return ctx.ui.h('div', { class: 'week week--day' }, QUADRANTS.map((quadrant) => boxSection(ctx, key, quadrant, tasks.filter((task) => task.quadrant === quadrant), parts)));
+}
+
+function boxSection(ctx, key, quadrant, tasks, parts) {
+  const { ui, i18n } = ctx;
+  const active = tasks.filter((task) => !isRecord(task)).length;
+  const labelId = `box-${quadrant}-label`;
+  return ui.h(
+    'section',
+    { class: `week-day week-box week-box--${quadrant}`, 'aria-labelledby': labelId, dataset: { day: key, quadrant } },
+    ui.h(
+      'header',
+      { class: 'week-day__head' },
+      ui.h('span', { class: `week-box__icon priority-icon--${quadrant}`, 'aria-hidden': 'true', html: glyph(quadrant, true) }),
+      ui.h('h3', { class: 'week-box__label', id: labelId }, i18n.quadrantLabel(quadrant)),
+      ui.h('span', { class: 'week-box__sub' }, i18n.quadrantName(quadrant)),
+      ui.h('span', { class: 'week-day__count', 'aria-hidden': 'true' }, String(active)),
+    ),
+    tasks.length > 0 && ui.h('ul', { class: 'week-day__tasks' }, tasks.map((task) => (isRecord(task) ? recordRow(ctx, task) : taskRow(ctx, task, parts)))),
+    addRow(ctx, key, parts, quadrant),
+  );
 }
 
 function daySection(ctx, key, parts) {
@@ -182,21 +231,24 @@ function file(ctx, task, quadrant) {
   });
 }
 
-/** "Add a task" under each day: write it and press one of the four boxes (or Enter for the last one used). */
-function addRow(ctx, key, parts) {
-  const { ui, store, dates, i18n: { t } } = ctx;
+/** "Add a task" under each day: write it and press one of the four boxes (or Enter for the last one used).
+ *  Under a box of the day's list (`fixed`), Enter files it in that box. */
+function addRow(ctx, key, parts, fixed = null) {
+  const { ui, store, dates, i18n } = ctx;
+  const { t } = i18n;
+  const draftKey = fixed ? `${key}:${fixed}` : key;
   const input = ui.h('input', {
     class: 'week-add__input',
     type: 'text',
     maxlength: 200,
     autocomplete: 'off',
     enterkeyhint: 'done',
-    value: drafts.get(key) ?? '',
+    value: drafts.get(draftKey) ?? '',
     placeholder: t('week.add'),
-    'aria-label': t('week.addOn', { date: dates.formatShort(key) }),
-    dataset: { focusKey: `week-add:${key}` },
+    'aria-label': fixed ? t('week.addIn', { box: i18n.quadrantLabel(fixed) }) : t('week.addOn', { date: dates.formatShort(key) }),
+    dataset: { focusKey: `week-add:${draftKey}` },
     onInput: () => {
-      drafts.set(key, input.value);
+      drafts.set(draftKey, input.value);
       form.classList.toggle('has-text', input.value.trim() !== '');
     },
   });
@@ -204,9 +256,10 @@ function addRow(ctx, key, parts) {
     const title = input.value.trim();
     if (!title) return;
     if (!parts.roomForTask()) return;
-    drafts.delete(key);
+    drafts.delete(draftKey);
     input.value = '';
-    store.addTask({ title, date: key, quadrant: box, tag: box }); // re-renders; focus returns to the field by its key
+    const quadrant = fixed ?? box;
+    store.addTask({ title, date: key, quadrant, tag: quadrant }); // re-renders; focus returns to the field by its key
   };
   const choose = (quadrant) => {
     box = quadrant;
@@ -222,7 +275,7 @@ function addRow(ctx, key, parts) {
     { class: `week-add ${input.value.trim() ? 'has-text' : ''}`.trim(), onSubmit: (event) => (event.preventDefault(), add()) },
     ui.h('span', { class: 'week-add__icon', 'aria-hidden': 'true' }, ui.icon('plus', { size: 16 })),
     input,
-    ui.h(
+    !fixed && ui.h(
       'div',
       { class: 'week-add__boxes', role: 'group', 'aria-label': t('week.addTo') },
       // Pressing a box keeps the caret in the field.

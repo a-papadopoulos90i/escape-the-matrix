@@ -644,6 +644,7 @@ test('a dragged waiting-list card looks like the quadrant card it will become', 
   const waitingWidth = (await waitingCard.boundingBox()).width;
   expect(waitingWidth).toBeGreaterThan(placedWidth + 100); // the waiting list is much wider
 
+  await waitingCard.scrollIntoViewIfNeeded();
   const from = await centre(waitingCard.locator('.task-card__title'));
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();

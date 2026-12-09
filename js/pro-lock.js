@@ -14,6 +14,9 @@ export function setPlansOpener(open) {
 
 export { isPro, onPlanChange };
 
+/** The plans on Home, for a Pro step met outside a lock (a task dragged to another day on Free). */
+export const openPlans = () => showPlans();
+
 /**
  * Wraps `content` (an element or a list of them) so it shows blurred and inert under the Go Pro card.
  * `onGoPro` runs first (to close the popover or dialog it sits in). `onUnlock` runs once if the account

@@ -193,6 +193,18 @@ unplaces it). A wide waiting-list card shrinks, while dragged, to the width of a
 quadrant (from the waiting list or another quadrant) takes that quadrant's priority as its **tag**; dropped back on the
 waiting list it keeps its tag.
 
+**Day mode: Boxes or List.** Over the day a small switch, "Boxes | List" (remembered per browser), shows the
+day's four boxes as the square (the matrix) or one under the other as a list of four coloured sections, each
+with its tasks on one line (as in week mode) and its own "Add a task" (Enter files it in that box). Week mode
+has no such switch.
+
+**Dragging lines (week mode and the day's list).** A line is lifted like a card (press and drag, or a touch
+long-press) and dropped on any day of the week or any box of the list; a thin line shows where it will land.
+Beside other tasks it lands exactly there and takes their priority (in the list, the box's); on an empty day it
+keeps its own. Dropping on the waiting list or Repeat works as for cards, and a waiting-list card can be dropped
+on any day. **Moving a placed task to another day is Pro** (as ⏩ is): on Free the drop does nothing and a toast
+offers Go Pro; moving within the same day is free. One Undo reverts a drop.
+
 - **Timer start:** two choices: `Stopwatch` (count up) or `Countdown` with presets
   `5 · 15 · 25 · 45 · 60 min` and a custom minutes field. Starting sets the task's clock icon live and
   shows a **floating timer bar** at the bottom of the screen (task title, time, `Pause`/`Resume`,
