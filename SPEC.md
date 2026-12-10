@@ -228,7 +228,9 @@ picking another priority moves it into that quadrant (labelled to match), and **
 it back to the waiting list with no label.
 
 Each waiting card shows, left to right: the done tick, its **priority tag** (the label, filled in the
-quadrant's colour), the title (with all the room up to the ✕), and the red ✕. **The menu only tags** a waiting
+quadrant's colour), the title, and at the right end the **insert arrow** (no ✕: delete is in the priority menu and
+in rename). **Rename** (a press on any title) opens under the task: the whole title in a box that grows with it,
+with a corner to resize it, Enter saves, and a red **Delete** beside Cancel / Save. **The menu only tags** a waiting
 task. It never files the task into a quadrant:
 that is done by dragging the card onto one (or by a quadrant's `+`, which creates a task there
 already carrying that quadrant's tag).
@@ -239,7 +241,7 @@ backlog shared across **all** days and shown on Stages 2, 3 and 4 (under the mat
 **placed** in a quadrant (which assigns it to the day you place it on), **ticked done**, or
 **deleted** — done or deleted removes it from the list. Because the backlog belongs to no single day,
 the **calendar counts only placed tasks**. Each waiting card has its own **checkbox** (tick it to
-complete and drop it from the backlog), the title (rename) and the **red ✕**. On a device with a pointer the ✕ stays hidden until the card is
+complete and drop it from the backlog), the title (rename) and the insert arrow. On a device with a pointer the ✕ (Write down) stays hidden until the card is
 hovered or focused (touch devices always show them). They are on hold: the `Next →` button on Stage 3
 carries the "· N waiting" count.
 

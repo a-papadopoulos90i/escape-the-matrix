@@ -164,7 +164,7 @@ function rectIn(el, within) {
  * Places `el` (absolutely positioned inside `within`) next to `anchor` so a tail on side `tail`
  * points at it. Flips vertically when there is no room. Returns the tail side actually used.
  */
-function placeNear(el, anchor, within, tail, align) {
+function placeNear(el, anchor, within, tail, align, below = false) {
   const a = rectIn(anchor, within);
   const width = el.offsetWidth;
   const height = el.offsetHeight;
@@ -174,7 +174,7 @@ function placeNear(el, anchor, within, tail, align) {
 
   let side = tail;
   if (side === 'bottom' && a.top - height - GAP < 0 && within !== document.body) side = 'top';
-  if (side === 'top' && a.viewportBottom + height + GAP > window.innerHeight && a.viewportTop - height - GAP > 0) side = 'bottom';
+  if (side === 'top' && !below && a.viewportBottom + height + GAP > window.innerHeight && a.viewportTop - height - GAP > 0) side = 'bottom';
   if (side === 'right' && a.left - width - GAP < EDGE) side = 'left';
   if (side === 'left' && a.left + a.width + GAP > maxLeft) side = 'right';
 
@@ -397,7 +397,8 @@ export function confirm(message, { title, okLabel = t('common.confirm'), cancelL
  * Escape, outside click, or close(); clicks inside a nested popover (a menu opened from it) or a
  * modal do not count as outside. `label` names the dialog. Returns { el, close, reposition }.
  */
-export function popover({ anchor, content, onClose, tail = 'top', className = '', role, label } = {}) {
+/** `below`: always under the anchor (never flipped above it), the page scrolling to show it instead. */
+export function popover({ anchor, content, onClose, tail = 'top', className = '', role, label, below = false } = {}) {
   const root = document.getElementById('popover-root');
   const previousFocus = document.activeElement;
   const el = h(
@@ -410,7 +411,7 @@ export function popover({ anchor, content, onClose, tail = 'top', className = ''
 
   const reposition = () => {
     if (!anchor.isConnected) return close();
-    swapClass(el, 'popover--tail-', placeNear(el, anchor, document.body, tail, 'center'), SIDES);
+    swapClass(el, 'popover--tail-', placeNear(el, anchor, document.body, tail, 'center', below), SIDES);
   };
   const onOutside = (event) => {
     const layers = [root, anchor, document.getElementById('modal-root')];

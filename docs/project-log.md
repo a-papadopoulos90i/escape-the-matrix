@@ -195,6 +195,10 @@ Public repository — no secrets, passwords, keys or customer data here.
   is changed from its priority icon, whose menu now ends "No priority / Delete". Week and list lines keep edit (a new
   "pen on a page" icon, the pencil was unclear), timer, move and delete. A placed task's icon shows the box it is in.
 
+- **2026-12-10 - Waiting card and rename (v=136).** The waiting list's ✕ is gone (delete is in the priority menu); the
+  insert arrow took its place at the right end (Repeat cards too). Rename, from any task's title, now opens under the
+  task (never above it), shows the whole title in a box that grows with it and has a resize corner, and has Delete.
+
 ## Open items
 
 - The owner's main Google account can have **Apple connected**: sign in with Apple → gear → Delete account (the

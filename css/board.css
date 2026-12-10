@@ -1169,6 +1169,31 @@
   gap: var(--space-2);
 }
 
+/* Rename: wider, the whole title in view; the corner grip resizes the box (the popover follows it). */
+.popover--rename .task-popover {
+  width: auto;
+  min-width: 300px;
+}
+
+.task-popover__input--area {
+  display: block;
+  width: 340px;
+  min-width: 260px;
+  max-width: calc(100vw - 72px);
+  min-height: 60px;
+  padding: 8px 10px;
+  line-height: 1.45;
+  text-align: left;
+  resize: both;
+  overflow-wrap: anywhere;
+}
+
+.task-popover__delete {
+  margin-right: auto;
+  gap: 6px;
+  color: var(--red);
+}
+
 /* ▶ picker */
 .timer-picker__stopwatch,
 .timer-picker__continue {
@@ -1520,8 +1545,8 @@ body.has-timer-bar .toast-root {
   -webkit-touch-callout: none;
 }
 
-/* Narrow screens: the glyph row and the ✕ drop to a line of their own, so the title keeps the width
-   it needs to be read (on a phone the glyphs are always visible — there is no hover to reveal them). */
+/* Narrow screens: the title takes a line of its own, so it keeps the width it needs to be read; the small
+   controls sit above it, the arrow (on the board) or the ✕ (in Write down) at the far end. */
 @media (max-width: 639px) {
   .waiting-card,
   .dump-row {
@@ -1536,7 +1561,7 @@ body.has-timer-bar .toast-root {
     order: 1;
   }
 
-  .waiting-card .task-card__delete,
+  .waiting-card .task-card__insert,
   .dump-row .dump-row__delete {
     order: 2;
     margin-left: auto;

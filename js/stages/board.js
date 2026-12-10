@@ -707,11 +707,10 @@ function repeatCard(task) {
   return ui.h(
     'div',
     { class: 'task-card waiting-card repeat-card', dataset: { id: task.id } },
-    insertButton(task),
     priorityButton(ctx, task, { onDelete: () => deleteTasks([task]) }),
     repeatScore(task),
     titleButton(task),
-    deleteButton(task),
+    insertButton(task),
   );
 }
 
@@ -736,10 +735,9 @@ function waitingCard(task) {
     'div',
     { class: `task-card waiting-card ${task.done ? 'task-card--done' : ''}`.trim(), dataset: { id: task.id } },
     doneControl(task),
-    insertButton(task),
     priorityButton(ctx, task, { onDelete: () => deleteTasks([task]) }),
     titleButton(task),
-    deleteButton(task),
+    insertButton(task), // on the right, where the ✕ was: delete is in the priority menu and in rename
   );
 }
 
@@ -828,7 +826,8 @@ function openTaskPopover(id, anchor, { view = 'edit' } = {}) {
   if (!task) return;
   popoverView = { id, view, focusKey: anchor.dataset.focusKey ?? '' };
   const body = ctx.ui.h('div', { class: 'task-popover' });
-  popover = ctx.ui.popover({ anchor, content: body, className: 'popover--task', label: task.title, onClose: () => { popover = null; } });
+  // Rename opens under the task, so the whole title reads top to bottom (the page scrolls to it).
+  popover = ctx.ui.popover({ anchor, content: body, className: `popover--task${view === 'edit' ? ' popover--rename' : ''}`, label: task.title, below: view === 'edit', onClose: () => { popover = null; } });
   if (view === 'timer') showTimerPicker(task, body);
   else if (view === 'schedule') showSchedulePicker(task, body);
   else showEdit(task, body);
@@ -1305,18 +1304,43 @@ function showTimerPicker(task, body) {
 
 // ----- Edit title (opened by the card title) -----
 
+/** Rename: the whole title in a box that grows with it (and has a corner to drag it bigger or smaller),
+ *  Enter saves, and Delete sits on the left of Cancel / Save. */
 function showEdit(task, body, back) {
   const { ui, i18n, store } = ctx;
-  const input = ui.h('input', { class: 'task-popover__input', type: 'text', value: task.title, maxlength: 200, required: true, 'aria-label': i18n.t('board.editTitle') });
+  const fit = () => {
+    if (input.scrollHeight > input.clientHeight) input.style.height = `${input.scrollHeight + 4}px`;
+  };
+  const input = ui.h('textarea', {
+    class: 'task-popover__input task-popover__input--area',
+    rows: 2,
+    maxlength: 200,
+    required: true,
+    'aria-label': i18n.t('board.editTitle'),
+    onInput: fit,
+    onKeydown: (event) => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) save(event); // a title is one line
+    },
+  });
+  input.value = task.title;
   const save = (event) => {
     event.preventDefault();
-    const title = input.value.trim();
+    const title = input.value.replace(/\s+/g, ' ').trim();
     if (!title) return input.focus();
     store.updateTask(task.id, { title });
     back ? back() : closePopover();
   };
   const cancel = () => (back ? back() : closePopover());
-  showView(body, [formView(save, cancel, input, i18n.t('common.save'))], input);
+  const remove = ui.h(
+    'button',
+    { class: 'btn btn-sm task-popover__delete', type: 'button', onClick: () => (closePopover(), deleteTasks([task])) },
+    ui.icon('trash', { size: 15 }),
+    i18n.t('common.delete'),
+  );
+  showView(body, [formView(save, cancel, input, i18n.t('common.save'), remove)], input);
+  fit();
+  popover?.reposition();
+  body.closest('.popover')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 // ----- ⏩ Schedule picker (opened by the card ⏩): "Next day" + a calendar to postpone ------
@@ -1352,7 +1376,7 @@ function showSchedulePicker(task, body) {
 }
 
 /** Small form: `input` + Cancel / submit buttons. */
-function formView(onSubmit, onCancel, input, submitLabel) {
+function formView(onSubmit, onCancel, input, submitLabel, extra = null) {
   const { ui, i18n } = ctx;
   return ui.h(
     'form',
@@ -1361,6 +1385,7 @@ function formView(onSubmit, onCancel, input, submitLabel) {
     ui.h(
       'div',
       { class: 'task-popover__buttons' },
+      extra,
       ui.h('button', { class: 'btn btn-sm', type: 'button', onClick: onCancel }, i18n.t('common.cancel')),
       ui.h('button', { class: 'btn btn-sm btn-primary', type: 'submit' }, submitLabel),
     ),

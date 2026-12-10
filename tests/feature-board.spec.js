@@ -207,9 +207,9 @@ test('the card title opens rename in place; the ⏩ opens the schedule picker', 
   await page.goto('/');
   await expect(panel(page).locator('.stage-title')).toHaveText('Place them by priority');
 
-  // Title → rename input directly (no action row).
+  // Title → rename box directly (no action row).
   await card(page, 'Marketing Order A5').locator('.task-card__title').click();
-  const input = popover(page).locator('input[type="text"]');
+  const input = popover(page).locator('textarea');
   await expect(input).toBeFocused();
   await expect(popover(page).locator('.action-btn')).toHaveCount(0);
   await input.fill('Marketing Order A6');
@@ -254,9 +254,9 @@ test('in the waiting list, the insert arrow puts a card on the day in its tag\'s
   await page.goto('/');
   const waiting = (title) => panel(page).locator('.waiting-card', { hasText: title });
 
-  // The arrow sits right after the tick, before the tag icon and the title.
+  // The arrow sits at the right end, where the ✕ was: tick, tag icon, title, arrow.
   const order = await waiting('Book the venue').evaluate((card) => [...card.children].map((el) => el.className.split(' ')[0]));
-  expect(order.slice(0, 4)).toEqual(['task-card__done', 'task-card__insert', 'task-card__priority', 'task-card__title']);
+  expect(order).toEqual(['task-card__done', 'task-card__priority', 'task-card__title', 'task-card__insert']);
 
   await expect(waiting('Book the venue').locator('.task-card__insert')).toHaveAttribute('aria-label', 'Put on this day in Delegate');
   await waiting('Book the venue').locator('.task-card__insert').click();
@@ -415,7 +415,8 @@ test('the free plan stops at 100 tasks, finished ones included: only deleting ma
   await input.fill('Still too many');
   await input.press('Enter');
   await expect(panel(page).locator('.waiting .task-card__title', { hasText: 'Still too many' })).toHaveCount(0);
-  await panel(page).locator('.waiting .task-card[data-id="t_f1"] .task-card__delete').click();
+  await panel(page).locator('.waiting .task-card[data-id="t_f1"] .task-card__priority').click();
+  await page.locator('.popover--menu .menu__pair-right').click(); // Delete, beside No priority
   await expect(panel(page).locator('.waiting .task-card')).toHaveCount(98);
   await input.fill('Now it fits');
   await input.press('Enter');
@@ -804,14 +805,12 @@ test('on a phone the waiting card keeps the title readable, and a card never sel
       centre: Math.round(outer.left + outer.width / 2),
       width: Math.round(outer.width),
       insert: box('.task-card__insert'),
-      del: box('.task-card__delete'),
       title: box('.task-card__title'),
       select: getComputedStyle(card).webkitUserSelect || getComputedStyle(card).userSelect,
     };
   });
-  // The phone layout: arrow on the left of the top row, ✕ at its right end, title across the card below.
-  expect(shape.insert.left).toBeLessThan(shape.centre);
-  expect(shape.del.left).toBeGreaterThan(shape.centre);
+  // The phone layout: the arrow at the right end of the top row, the title across the card below.
+  expect(shape.insert.left).toBeGreaterThan(shape.centre);
   expect(shape.title.top).toBeGreaterThan(shape.insert.top);
   expect(shape.title.width).toBeGreaterThan(shape.width - 40); // the whole width, not a column of letters
   expect(Math.abs(shape.title.centre - shape.centre)).toBeLessThanOrEqual(2); // centred under it
@@ -1226,4 +1225,33 @@ test('a finished card dropped on Repeat becomes a standing task without the stal
   await expect(panel(page).locator('.repeat-card', { hasText: 'Finished thing' })).toHaveCount(1);
   await expect(panel(page).locator('.repeat')).toContainText('Repeat (1)');
   await waitForSaved(page, (doc) => taskById(doc, 't_1').repeat === true && taskById(doc, 't_1').done === false);
+});
+
+test('a waiting card: the arrow sits on the right where the ✕ was; rename opens below with the whole title, a resize corner and Delete', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const long = 'Book the venue for the spring meeting, compare three offers, ask about parking and catering, and send the shortlist to everyone by Friday';
+  await seed(page, { tasks: [...SORTED(), task('t_wait', long, null, { tag: 'delegate' })] });
+  await page.goto('/');
+  const waitingCard = panel(page).locator('.waiting-card', { hasText: 'Book the venue' });
+  await waitingCard.scrollIntoViewIfNeeded();
+  await expect(waitingCard.locator('.task-card__delete')).toHaveCount(0);
+  expect(await waitingCard.evaluate((el) => el.lastElementChild.className)).toMatch(/task-card__insert/);
+
+  await waitingCard.locator('.task-card__title').click();
+  const area = page.locator('.popover--rename textarea');
+  await expect(area).toHaveValue(long);
+  const [box, cardBox] = [await page.locator('.popover--rename').boundingBox(), await waitingCard.boundingBox()];
+  expect(box.y).toBeGreaterThan(cardBox.y + cardBox.height - 2); // under the task, never above it
+  expect(await area.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true); // all of it in view
+  expect(await area.evaluate((el) => getComputedStyle(el).resize)).toBe('both');
+
+  await area.fill('Book the venue');
+  await area.press('Enter');
+  await expect(waitingCard.locator('.task-card__title')).toHaveText('Book the venue');
+
+  await waitingCard.locator('.task-card__title').click();
+  await page.locator('.popover--rename .task-popover__delete').click();
+  await expect(panel(page).locator('.waiting-card', { hasText: 'Book the venue' })).toHaveCount(0);
+  await page.locator('.toast__action', { hasText: 'Undo' }).last().click();
+  await expect(panel(page).locator('.waiting-card', { hasText: 'Book the venue' })).toHaveCount(1);
 });
