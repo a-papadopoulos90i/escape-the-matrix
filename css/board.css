@@ -1177,14 +1177,13 @@
 }
 
 .popover--rename .task-popover {
-  width: auto;
-  min-width: 300px;
+  width: auto; /* as wide as the text box: no minimum of its own, so a narrowed box leaves no gap */
 }
 
 .task-popover__input--area {
   display: block;
   width: 340px;
-  min-width: 260px;
+  min-width: max(260px, 100%); /* never narrower than the popover (its buttons) */
   max-width: calc(100vw - 72px);
   min-height: 60px;
   padding: 8px 10px;

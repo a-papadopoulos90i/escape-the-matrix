@@ -1250,6 +1250,12 @@ test('a waiting card: the arrow sits on the right where the ✕ was; rename open
     const [p, a] = [await page.locator('.popover--rename').boundingBox(), await area.boundingBox()];
     return p.x + p.width >= a.x + a.width + 8 && p.y + p.height >= a.y + a.height + 8;
   }).toBe(true);
+  // And smaller: it shrinks with the box, which stays as wide as the buttons (no gap beside it).
+  await area.evaluate((el) => { el.style.width = '200px'; });
+  await expect.poll(async () => {
+    const [a, b] = [await area.boundingBox(), await page.locator('.popover--rename .task-popover__buttons').boundingBox()];
+    return Math.round(a.x + a.width) === Math.round(b.x + b.width);
+  }).toBe(true);
 
   await area.fill('Book the venue');
   await area.press('Enter');

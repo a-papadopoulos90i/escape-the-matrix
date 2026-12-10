@@ -199,6 +199,7 @@ Public repository — no secrets, passwords, keys or customer data here.
   insert arrow took its place at the right end (Repeat cards too). Rename, from any task's title, now opens under the
   task (never above it), shows the whole title in a box that grows with it and has a resize corner, and has Delete.
   v=137: the popover now follows the box when it is resized (it was capped at 320px, so the box stuck out of it).
+  v=138: made smaller, the box left a 40px gap (the popover kept a 300px minimum); now box and buttons share one width.
 
 ## Open items
 
