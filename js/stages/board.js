@@ -1340,6 +1340,9 @@ function showEdit(task, body, back) {
   showView(body, [formView(save, cancel, input, i18n.t('common.save'), remove)], input);
   fit();
   popover?.reposition();
+  // Dragged bigger or smaller by its corner, the box takes the popover with it.
+  const follow = new ResizeObserver(() => (input.isConnected ? popover?.reposition() : follow.disconnect()));
+  follow.observe(input);
   body.closest('.popover')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 

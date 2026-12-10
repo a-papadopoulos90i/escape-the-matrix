@@ -1244,6 +1244,12 @@ test('a waiting card: the arrow sits on the right where the ✕ was; rename open
   expect(box.y).toBeGreaterThan(cardBox.y + cardBox.height - 2); // under the task, never above it
   expect(await area.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true); // all of it in view
   expect(await area.evaluate((el) => getComputedStyle(el).resize)).toBe('both');
+  // Dragged bigger by its corner, the popover grows with the box (it never sticks out of it).
+  await area.evaluate((el) => { el.style.width = '480px'; el.style.height = '160px'; });
+  await expect.poll(async () => {
+    const [p, a] = [await page.locator('.popover--rename').boundingBox(), await area.boundingBox()];
+    return p.x + p.width >= a.x + a.width + 8 && p.y + p.height >= a.y + a.height + 8;
+  }).toBe(true);
 
   await area.fill('Book the venue');
   await area.press('Enter');

@@ -198,6 +198,7 @@ Public repository — no secrets, passwords, keys or customer data here.
 - **2026-12-10 - Waiting card and rename (v=136).** The waiting list's ✕ is gone (delete is in the priority menu); the
   insert arrow took its place at the right end (Repeat cards too). Rename, from any task's title, now opens under the
   task (never above it), shows the whole title in a box that grows with it and has a resize corner, and has Delete.
+  v=137: the popover now follows the box when it is resized (it was capped at 320px, so the box stuck out of it).
 
 ## Open items
 
