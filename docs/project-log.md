@@ -201,6 +201,10 @@ Public repository — no secrets, passwords, keys or customer data here.
   v=137: the popover now follows the box when it is resized (it was capped at 320px, so the box stuck out of it).
   v=138: made smaller, the box left a 40px gap (the popover kept a 300px minimum); now box and buttons share one width.
 
+- **2026-12-12 - No text selection on drag (v=139).** On the owner's iPhone a long press on a week line both lifted
+  it and started selecting text (blue handles, the copy bubble). Lines of the week and the day's list now never
+  select their text (as the matrix cards already did); copying a title is done from the rename box.
+
 ## Open items
 
 - The owner's main Google account can have **Apple connected**: sign in with Apple → gear → Delete account (the

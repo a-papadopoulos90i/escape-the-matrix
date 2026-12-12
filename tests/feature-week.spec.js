@@ -290,3 +290,13 @@ test('day mode shows its four boxes as a square or as a list of four sections; t
   await panel(page).locator('.layout-switch').getByRole('button', { name: 'Boxes' }).click();
   await expect(panel(page).locator('.matrix .quadrant')).toHaveCount(4);
 });
+
+test('a line never starts selecting its text, so a long press on a phone lifts it instead', async ({ page }) => {
+  await open(page);
+  await toggle(page).click();
+  const style = await row(page, 't_3').locator('.week-task__title').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.userSelect || s.webkitUserSelect; // (-webkit-touch-callout, also set, exists only in Safari)
+  });
+  expect(style).toBe('none');
+});

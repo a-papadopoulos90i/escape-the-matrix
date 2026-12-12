@@ -801,9 +801,11 @@
 }
 
 /* Drag & drop */
-.board--dragging {
+.board--dragging,
+.board--dragging * {
   cursor: grabbing;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .board .task-card--lifted {
@@ -1541,8 +1543,10 @@ body.has-timer-bar .toast-root {
   text-align: center;
 }
 
-/* A press-and-drag on a touch screen must drag the card, never start selecting its text. */
+/* A press-and-drag on a touch screen must drag the card, never start selecting its text (or open the
+   copy / look-up bubble). To copy a title, open rename: its text box selects as usual. */
 .board .task-card,
+.week-task,
 .dump-row,
 .waiting-card {
   user-select: none;

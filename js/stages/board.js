@@ -1008,6 +1008,7 @@ function liftCard(current) {
   } catch {
     /* pointer already released */
   }
+  window.getSelection()?.removeAllRanges(); // nothing stays selected under a lifted card
   current.card.classList.add('task-card--lifted');
   root.classList.add('board--dragging');
   current.raf = requestAnimationFrame(() => autoScroll(current));
